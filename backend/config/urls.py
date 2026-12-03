@@ -11,7 +11,7 @@ from core import ai_management
 from core import wallet_views
 from core import package_views
 from core import example_views
-from core import kavenegar_settings, sms_template_settings
+from core import kavenegar_settings, sms_template_settings, zibal_settings
 from core import manual_payment_views, support_views, provider_balances
 from core import personal_share
 from core import identity_consent, identity_settings
@@ -35,6 +35,7 @@ urlpatterns = [
     path('api/v1/manage/sms-template', sms_template_settings.configuration),
     path('api/v1/manage/sms-template/preview', sms_template_settings.preview),
     path('api/v1/manage/sms-template/kavenegar-key', kavenegar_settings.configuration),
+    path('api/v1/manage/zibal-settings', zibal_settings.configuration),
     path("api/v1/manage/provider-balances/<str:provider>", provider_balances.balance),
     path('api/v1/support/summary', support_views.summary),
     path('api/v1/support/messages', support_views.messages),
@@ -102,6 +103,7 @@ urlpatterns = [
     path("api/v1/orders/<uuid:order_id>", views.order_detail),
     path("api/v1/orders/<uuid:order_id>/payments", views.begin_payment),
     path("api/v1/payments/return/zarinpal", views.payment_return),
+    path("api/v1/payments/return/zibal", views.payment_return, {"provider": "zibal"}),
     path("api/v1/recipient/actions/<str:action>", views.recipient_action),
     path("api/v1/account/deletion", views.request_deletion),
     path("api/v1/operations/status", views.operations_status),

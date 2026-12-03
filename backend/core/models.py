@@ -42,6 +42,17 @@ class KavenegarSettings(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name='single_kavenegar_settings')]
 
 
+class ZibalSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    merchant = EncryptedTextField(default='', blank=True, editable=False)
+    description = models.CharField(max_length=120, default='خدمت بگم نگم')
+    revision = models.PositiveIntegerField(default=0, editable=False)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name='single_zibal_settings')]
+
+
 class StaffRole(models.Model):
     name = models.CharField(max_length=80, unique=True)
     group = models.OneToOneField('auth.Group', on_delete=models.PROTECT, related_name='staff_role')
@@ -506,6 +517,7 @@ class PaymentAttempt(models.Model):
     environment = models.CharField(max_length=8, default="demo")
     provider_reference = models.CharField(max_length=128, blank=True)
     authority = models.CharField(max_length=128, blank=True)
+    zibal_merchant = EncryptedTextField(default='', db_default='', blank=True, editable=False)
     redirect_url = models.URLField(max_length=400, blank=True)
     lease_until = models.DateTimeField(null=True, blank=True)
     checked_at = models.DateTimeField(null=True, blank=True)
@@ -523,7 +535,8 @@ class PaymentAttempt(models.Model):
                 | models.Q(order__isnull=True, purchase__isnull=True, wallet_topup__isnull=False)), name='payment_one_target'),
             models.CheckConstraint(condition=models.Q(amount_toman__gt=0), name="payment_positive_amount"),
             models.CheckConstraint(condition=models.Q(currency="IRT"), name="payment_integer_toman"),
-            models.CheckConstraint(condition=models.Q(environment="demo", provider="demo") | models.Q(environment__in=["sandbox", "live"], provider="zarinpal") | models.Q(environment__in=['demo', 'live'], provider='manual'), name="payment_provider_environment"),
+            models.CheckConstraint(condition=models.Q(environment="demo", provider="demo") | models.Q(environment__in=["sandbox", "live"], provider="zarinpal") | models.Q(environment__in=['demo', 'live'], provider='manual')
+                | models.Q(environment='live', provider='zibal', order__isnull=True), name="payment_provider_environment"),
             models.CheckConstraint(condition=models.Q(status__in=["created", "pending", "verified", "failed", "unknown"]), name="payment_known_status"),
             models.CheckConstraint(condition=models.Q(applied_to_order=False) | models.Q(status="verified"), name="payment_apply_verified_only"),
             models.UniqueConstraint(fields=["order"], condition=models.Q(applied_to_order=True), name="one_applied_payment_per_order"),
@@ -754,7 +767,7 @@ class SiteLimits(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     wallet_enabled = models.BooleanField('کیف پول فعال باشد', default=False, db_default=False,
         help_text='پرداخت از موجودی؛ خاموش‌کردن، موجودی یا برگشت هزینهٔ قبلی را پاک نمی‌کند.')
-    gateway_enabled = models.BooleanField('درگاه زرین‌پال فعال باشد', default=False, db_default=False,
+    gateway_enabled = models.BooleanField('درگاه بانکی فعال باشد', default=False, db_default=False,
         help_text='خرید و شارژ جدید؛ به تنظیم معتبر درگاه و کیف پول فعال نیاز دارد. تراکنش قبلی همچنان تعیین تکلیف می‌شود.')
     price_toman = models.PositiveIntegerField("مبلغ هر ارسال غیرهدیه (تومان)", default=2000,
         validators=[MinValueValidator(1), MaxValueValidator(2147483647)],

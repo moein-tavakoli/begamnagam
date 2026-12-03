@@ -175,7 +175,7 @@ class PurchaseResumeTests(ManualFixture, TestCase):
         with override_settings(PAYMENT_BACKEND='zarinpal', PROVIDER_ENVIRONMENT='sandbox'):
             SiteLimits.objects.update_or_create(pk=1, defaults={'gateway_enabled': True, 'wallet_enabled': True})
             with patch('core.payment_options.gateway_problem', return_value=''), patch(
-                    'core.packages.Zarinpal.request', return_value=PaymentRequest(authority, 'https://example.test/pay')):
+                    'core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest(authority, 'https://example.test/pay')):
                 result = self.buy(preview)
             self.assertEqual(result.status_code, 200, result.content)
             purchase = result.json()
@@ -186,7 +186,7 @@ class PurchaseResumeTests(ManualFixture, TestCase):
             self.assertTrue(callback['Location'].endswith('/credits?purchase=' + purchase['id']))
             self.assertNotIn(preview['preview_id'], callback['Location'])
             self.assertIsNone(self.detail(purchase)['resume_preview_id'])
-            with patch('core.packages.Zarinpal.verify', return_value=VerifiedPayment('fixture-reference')):
+            with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('fixture-reference')):
                 verify_purchase(PaymentAttempt.objects.get(purchase_id=purchase['id']).pk)
             self.assertEqual(self.detail(purchase)['resume_preview_id'], preview['preview_id'])
             self.assertFalse(Order.objects.exists())

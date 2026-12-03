@@ -49,6 +49,7 @@ import { ManagementFrame, ManagementBrand } from './management-frame';
 import { ManagementIcon } from './management-icons';
 import { ProviderBalances } from './provider-balances';
 import { AISettings } from './ai-settings';
+import { ZibalSettings } from './zibal-settings';
 import { ManualPaymentSettings } from './manual-payment-settings';
 import { ManualPaymentDialog } from './manual-payment-dialog';
 import { SupportInbox, useSupportBadge } from './support-inbox';
@@ -172,7 +173,7 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
       {managementShowsBalances(active,permissions)&&<ProviderBalances onFailure={failed}/>}
       {error&&<Failure message={error}/>}
       {!allowed&&<Alert severity="warning" action={<Button component={Link} href={managementLanding(session||{authenticated:false})||'/manage'}>بازگشت به بخش مجاز</Button>}>این بخش برای حساب شما در دسترس نیست. از فهرست بخش‌های مجاز انتخاب کنید.</Alert>}
-      {allowed&&(route.userId?<UserActivity key={`${route.userId}-${epoch}`} userId={route.userId} permissions={permissions} resources={session?.resources||[]} onFailure={failed}/>:active==='staff'?<ManagementStaff view={pathname.endsWith('/roles')?'roles':'employees'} onFailure={failed}/>:active==='changelog'?<ManagementChangelog onFailure={failed}/>:active==='examples'?<ExampleSettings onFailure={failed}/>:active==='support'?<SupportInbox onFailure={supportFailure} memory={supportMemory}/>:active==='dashboard'?<Dashboard key={`dashboard-${epoch}`} canOperate={permissions.includes('operate_safety')} onAction={setAction} onFailure={failed}/>:active==='limits'?<Limits canManageMonitoringAccess={permissions.includes('manage_monitoring_access')} onFailure={failed}/>:active==='sms-template'?<SmsTemplateSettings onFailure={failed} memory={smsTemplateMemory} canManageKavenegarKey={permissions.includes('manage_kavenegar_key')}/>:active==='ai'?<AISettings onFailure={failed}/>:active==='manual-settings'?<ManualPaymentSettings onFailure={failed}/>:active==='packages'?<PackageSettings onFailure={failed}/>:active&&<Records key={`${active}-${epoch}`} resource={active} permissions={permissions} onAction={setAction} onFailure={failed}/>)}
+      {allowed&&(route.userId?<UserActivity key={`${route.userId}-${epoch}`} userId={route.userId} permissions={permissions} resources={session?.resources||[]} onFailure={failed}/>:active==='staff'?<ManagementStaff view={pathname.endsWith('/roles')?'roles':'employees'} onFailure={failed}/>:active==='changelog'?<ManagementChangelog onFailure={failed}/>:active==='examples'?<ExampleSettings onFailure={failed}/>:active==='support'?<SupportInbox onFailure={supportFailure} memory={supportMemory}/>:active==='dashboard'?<Dashboard key={`dashboard-${epoch}`} canOperate={permissions.includes('operate_safety')} onAction={setAction} onFailure={failed}/>:active==='limits'?<Limits canManageMonitoringAccess={permissions.includes('manage_monitoring_access')} canManageZibal={permissions.includes('manage_zibal_settings')} onFailure={failed}/>:active==='sms-template'?<SmsTemplateSettings onFailure={failed} memory={smsTemplateMemory} canManageKavenegarKey={permissions.includes('manage_kavenegar_key')}/>:active==='ai'?<AISettings onFailure={failed}/>:active==='manual-settings'?<ManualPaymentSettings onFailure={failed}/>:active==='packages'?<PackageSettings onFailure={failed}/>:active&&<Records key={`${active}-${epoch}`} resource={active} permissions={permissions} onAction={setAction} onFailure={failed}/>)}
       {children}
       {action&&(['grant_package','approve_card','reject_card'].includes(action.name)?<ManualPaymentDialog action={action} onClose={()=>setAction(null)} onComplete={()=>{setAction(null);setEpoch(v=>v+1);}} onFailure={failed}/>:<ActionDialog action={action} onClose={()=>setAction(null)} onComplete={()=>{setAction(null);setEpoch(v=>v+1);}} onFailure={failed}/>)}
   </>;
@@ -257,13 +258,14 @@ function Records({ resource, permissions, onAction, onFailure }: { resource: str
   </ContentCard>;
 }
 
-function Limits({ onFailure, canManageMonitoringAccess }: { onFailure: (e: unknown) => void; canManageMonitoringAccess:boolean }) {
+function Limits({ onFailure, canManageMonitoringAccess, canManageZibal }: { onFailure: (e: unknown) => void; canManageMonitoringAccess:boolean; canManageZibal:boolean }) {
   const [data, setData] = useState<LimitSettings | null>(null), [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const onSaved = (updated: LimitSettings) => { setData(updated); setSaved(true); };
   const load = useCallback(async () => { setError(""); try { setData(await api<LimitSettings>("/manage/limits")); } catch (e) { setError(errorMessage(e)); onFailure(e); } }, [onFailure]);
   useEffect(() => { void load(); }, [load]);
-  return <Stack spacing={3}><IdentityRequestSettings onFailure={onFailure}/>{canManageMonitoringAccess&&<MonitoringAccessSettings onFailure={onFailure}/>} {error&&<Failure message={error} retry={()=>void load()}/>} {saved&&<Alert severity="success">تنظیمات ذخیره شد.</Alert>}{!data?!error&&<Loading/>:<>
+  return <Stack spacing={3}><IdentityRequestSettings onFailure={onFailure}/>{canManageMonitoringAccess&&<MonitoringAccessSettings onFailure={onFailure}/>}
+    {canManageZibal&&<ZibalSettings onFailure={onFailure} onSaved={load}/>} {error&&<Failure message={error} retry={()=>void load()}/>} {saved&&<Alert severity="success">تنظیمات ذخیره شد.</Alert>}{!data?!error&&<Loading/>:<>
     <Alert severity="info">سه ارسال هدیهٔ اولیه رایگان می‌مانند. صفر در بازه‌های شمارش و فاصله‌ها همان محدودیت را خاموش می‌کند. برای ارسال در تمام شبانه‌روز، گزینهٔ «ارسال فقط در ساعت مجاز» را بردارید.</Alert>
     {data.gateway_problem&&<Alert severity="warning">درگاه آمادهٔ فعال‌سازی نیست: {data.gateway_problem}</Alert>}
     <SiteLimits key={`site-${data.revision}`} data={data} onSaved={onSaved} onFailure={onFailure}/><RequestLimits rules={data.requests} onSaved={onSaved} onFailure={onFailure}/>

@@ -184,7 +184,7 @@ class ManualPaymentTests(ManualFixture,TestCase):
         self.assertEqual(self.balance(),3)
 
     def test_manual_path_makes_no_gateway_or_sms_network_calls(self):
-        with patch('core.packages.Zarinpal.request') as request,patch('core.packages.Zarinpal.verify') as verify:
+        with patch('core.providers.zarinpal.Zarinpal.request') as request,patch('core.providers.zarinpal.Zarinpal.verify') as verify:
             purchase=self.create();approve(self.actor,purchase.manual_payment.pk,self.proof())
             from .packages import verify_purchase
             verify_purchase(PaymentAttempt.objects.get(purchase=purchase).pk)

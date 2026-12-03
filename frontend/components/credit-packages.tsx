@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ConversionExposure } from './conversion-exposure';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, approvedPaymentRedirect, createIdempotencyKey, errorMessage, type CreditPurchase } from '@/lib/api';
+import { api, ApiError, approvedPaymentRedirect, openPaymentGateway, createIdempotencyKey, errorMessage, type CreditPurchase } from '@/lib/api';
 import { toman } from '@/lib/format';
 import { useCheckoutPreviewId } from '@/lib/use-checkout-preview-id';
 import { checkoutPreviewId, creditCheckoutHref, creditPaymentMethods, creditReviewHref, purchaseIntentAfterResponse, type PurchaseIntent } from '@/lib/credit-purchases';
@@ -108,16 +108,17 @@ function CreditCheckout() {
         url.searchParams.set('purchase', result.id);
         window.history.replaceState(window.history.state, '', url);
       }
-      if(result.redirect_url)window.location.assign(approvedPaymentRedirect(result.redirect_url,!!data?.demo_mode));
+      if(result.redirect_url)openPaymentGateway(result.redirect_url,!!data?.demo_mode);
       else await returnToReview(result);
     } catch (e) {
       if (current === generation.current) {
         setError(errorMessage(e));
         const invalidReview = !!previewId && e instanceof ApiError &&
           ['not_found', 'preview_expired', 'reply_unavailable', 'share_link_unavailable'].includes(e.code);
+        const invalidAmount = e instanceof ApiError && e.code === 'invalid_amount';
         setExpiredPreview(invalidReview);
-        setUncertain(!invalidReview);
-        if (invalidReview) intent.current = null;
+        setUncertain(!invalidReview && !invalidAmount);
+        if (invalidReview || invalidAmount) intent.current = null;
       }
     }
     finally{if(current===generation.current)setBusy(false);}
@@ -215,7 +216,7 @@ function PurchaseResult({purchase,demo,busy,onUpdate}:{purchase:CreditPurchase;d
       </form>}
     </div>}
     <p className={styles.muted} aria-live="polite">{copied}</p>
-    <div className={styles.statusActions}>{purchase.redirect_url && purchase.status==='pending' && <a className="button primary" href={approvedPaymentRedirect(purchase.redirect_url,demo)}>ادامهٔ همان پرداخت</a>}
+    <div className={styles.statusActions}>{purchase.redirect_url && purchase.status==='pending' && <a className="button primary" referrerPolicy="origin" href={approvedPaymentRedirect(purchase.redirect_url,demo)}>ادامهٔ همان پرداخت</a>}
       <button type="button" className="button ghost" disabled={busy} onClick={()=>void onUpdate(purchase)}>بررسی وضعیت</button>
       {active && <button type="button" className="button ghost" disabled={busy} onClick={()=>{if(window.confirm('فقط اگر وجهی واریز نکرده‌ای، درخواست را لغو کن. لغو شود؟'))void onUpdate(purchase,'/cancel-card',{});}}>واریز نکردم؛ لغو درخواست</button>}
       {purchase.status==='credited' && purchase.resume_status==='unavailable' && <p>اعتبار بسته در حسابت ثبت شده. برای ارسال، پیش‌نمایش تازه بساز.</p>}

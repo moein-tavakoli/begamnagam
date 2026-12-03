@@ -47,11 +47,11 @@ class WalletTests(TestCase):
             'terms_version': WALLET_TERMS_VERSION, **extra}, HTTP_IDEMPOTENCY_KEY=str(key or uuid.uuid4()))
 
     def fund(self, amount=10000):
-        with patch('core.wallet.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
             response = self.topup(amount)
         self.assertEqual(response.status_code, 200, response.content)
         attempt = PaymentAttempt.objects.get(wallet_topup_id=response.json()['id'])
-        with patch('core.wallet.Zarinpal.verify', return_value=VerifiedPayment(str(uuid.uuid4().int)[:25])):
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment(str(uuid.uuid4().int)[:25])):
             verify_topup(attempt.pk)
         return attempt
 
@@ -79,7 +79,7 @@ class WalletTests(TestCase):
 
     def test_topup_credit_requires_server_verification_and_is_idempotent(self):
         key = uuid.uuid4()
-        with patch('core.wallet.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)) as request:
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)) as request:
             first = self.topup(key=key); second = self.topup(key=key)
             self.assertEqual(first.json()['id'], second.json()['id'])
             self.assertEqual(self.balance(), 0)
@@ -89,7 +89,7 @@ class WalletTests(TestCase):
         self.client.get('/api/v1/payments/return/zarinpal?Authority=FAKE&Status=OK')
         self.assertEqual(self.balance(), 0)
         attempt = PaymentAttempt.objects.get()
-        with patch('core.wallet.Zarinpal.verify', return_value=VerifiedPayment('123456')) as verify:
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('123456')) as verify:
             callback = self.client.get('/api/v1/payments/return/zarinpal', {'Authority': self.authority, 'Status': 'NOK'})
             verify_topup(attempt.pk)
             verify.assert_called_once_with(authority=self.authority, amount_toman=10000)
@@ -99,33 +99,33 @@ class WalletTests(TestCase):
 
     def test_lost_request_and_unknown_verification_cannot_mint_or_resubmit(self):
         key = uuid.uuid4()
-        with patch('core.wallet.Zarinpal.request', side_effect=ProviderUnknown) as request:
+        with patch('core.providers.zarinpal.Zarinpal.request', side_effect=ProviderUnknown) as request:
             self.assertEqual(self.topup(key=key).json()['status'], 'unknown')
             self.assertEqual(self.topup(key=key).json()['status'], 'unknown')
             request.assert_called_once()
         attempt = PaymentAttempt.objects.get()
         PaymentAttempt.objects.filter(pk=attempt.pk).update(authority=self.authority)
-        with patch('core.wallet.Zarinpal.verify', side_effect=ProviderUnknown): verify_topup(attempt.pk)
+        with patch('core.providers.zarinpal.Zarinpal.verify', side_effect=ProviderUnknown): verify_topup(attempt.pk)
         self.assertEqual(self.balance(), 0); self.assertFalse(WalletEntry.objects.exists())
 
     def test_mismatched_amount_and_environment_never_credit(self):
-        with patch('core.wallet.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
             self.topup()
         attempt = PaymentAttempt.objects.get()
         PaymentAttempt.objects.filter(pk=attempt.pk).update(environment='live')
-        with patch('core.wallet.Zarinpal.verify') as verify:
+        with patch('core.providers.zarinpal.Zarinpal.verify') as verify:
             verify_topup(attempt.pk); verify.assert_not_called()
         PaymentAttempt.objects.filter(pk=attempt.pk).update(environment='sandbox', amount_toman=1)
-        with patch('core.wallet.Zarinpal.verify', return_value=VerifiedPayment('123456')), self.assertRaises(APIError): verify_topup(attempt.pk)
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('123456')), self.assertRaises(APIError): verify_topup(attempt.pk)
         self.assertEqual(self.balance(), 0)
 
     def test_reused_receipt_cannot_fund_second_wallet_charge(self):
         first = self.fund()
         self.authority = 'A'+'z'*20
-        with patch('core.wallet.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
             result = self.topup()
         second = PaymentAttempt.objects.get(wallet_topup_id=result.json()['id'])
-        with patch('core.wallet.Zarinpal.verify', return_value=VerifiedPayment(first.provider_reference or PaymentAttempt.objects.get(pk=first.pk).provider_reference)):
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment(first.provider_reference or PaymentAttempt.objects.get(pk=first.pk).provider_reference)):
             verify_topup(second.pk)
         self.assertEqual(self.balance(), 10000)
         self.assertEqual(WalletEntry.objects.count(), 1)
@@ -235,11 +235,11 @@ class WalletTests(TestCase):
         package = MessagePackage.objects.create(name='سه پیام', message_count=3, price_toman=10000, active=True)
         data = {'package_id': package.pk, 'package_revision': 0, 'payment_method': 'gateway',
             'wallet_consent': True, 'wallet_terms_version': WALLET_TERMS_VERSION}
-        with patch('core.packages.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest(self.authority, 'https://www.zarinpal.com/pg/StartPay/'+self.authority)):
             result = begin_purchase(self.user, data, str(uuid.uuid4()))
         attempt = PaymentAttempt.objects.get(purchase_id=result['id'])
         Account.objects.filter(user=self.user).update(demo_sends_remaining=2147483647)
-        with patch('core.packages.Zarinpal.verify', return_value=VerifiedPayment('886644')) as verify:
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('886644')) as verify:
             verify_purchase(attempt.pk); verify_purchase(attempt.pk); verify.assert_called_once()
         self.assertEqual(self.balance(), 10000)
         self.assertEqual(purchase_data(CreditPurchase.objects.get())['status'], 'wallet_returned')
@@ -354,8 +354,8 @@ class WalletTests(TestCase):
 
     def test_nonlive_topup_key_cannot_resume_in_live_product(self):
         key = uuid.uuid4()
-        with patch('core.wallet.Zarinpal.request', side_effect=ProviderUnknown): self.topup(key=key)
-        with override_settings(DEMO_MODE=False, PROVIDER_ENVIRONMENT='live'), patch('core.wallet.Zarinpal.request') as bank:
+        with patch('core.providers.zarinpal.Zarinpal.request', side_effect=ProviderUnknown): self.topup(key=key)
+        with override_settings(DEMO_MODE=False, PROVIDER_ENVIRONMENT='live'), patch('core.providers.zarinpal.Zarinpal.request') as bank:
             self.assertEqual(self.topup(key=key).json()['error']['code'], 'idempotency_conflict')
             self.assertEqual(self.client.get('/api/v1/wallet').json()['topups'], [])
             bank.assert_not_called()
@@ -380,7 +380,7 @@ class WalletConcurrencyTests(TransactionTestCase):
             environment='sandbox', consent_at=timezone.now(), terms_version=WALLET_TERMS_VERSION)
         attempt = PaymentAttempt.objects.create(wallet_topup=topup, amount_toman=10000, environment='sandbox',
             provider='zarinpal', authority='A'+'c'*20, status='pending')
-        with patch('core.wallet.Zarinpal.verify', return_value=VerifiedPayment('987654')):
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('987654')):
             self.parallel(lambda user: verify_topup(attempt.pk))
         self.assertEqual(Account.objects.get(pk=self.account.pk).demo_wallet_balance_toman, 10000)
         self.assertEqual(WalletEntry.objects.count(), 1)

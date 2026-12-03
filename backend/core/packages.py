@@ -1,6 +1,5 @@
 """Configurable credit bundles; no client-supplied monetary or credit amounts."""
 import uuid
-from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -11,7 +10,9 @@ from django.utils import timezone
 
 from .limit_services import validate_reason
 from .models import Account, CreditEntry, CreditPurchase, MessagePackage, OperatorAudit, PaymentAttempt, FinancialEvent
-from .providers import Zarinpal, ProviderDisabled, ProviderRejected, ProviderUnknown
+from .payment_gateways import (GATEWAY_PROVIDERS, VERIFY_LEASE, checkout_gateway, record_verify_error,
+                               request_gateway, verify_gateway)
+from .providers import ProviderDisabled, ProviderRejected, ProviderUnknown
 from . import purchase_resume
 from .services import APIError, limited
 
@@ -74,7 +75,7 @@ def save_package(actor, data, package_id=None):
 
 
 def purchase_data(purchase, *, session_key=None):
-    attempt = PaymentAttempt.objects.filter(purchase=purchase).first()
+    attempt = PaymentAttempt.objects.filter(purchase=purchase).defer('zibal_merchant').first()
     returned = attempt and attempt.return_to_wallet and attempt.refunds.filter(status='refunded').exists()
     result = {'id': str(purchase.pk), 'package_id': purchase.package_id, 'name': purchase.package_name,
         'message_count': purchase.message_count, 'amount_toman': purchase.amount_toman,
@@ -173,17 +174,16 @@ def begin_purchase(user, data, key, *, session_key=None):
             purchase.credited_at = timezone.now()
             purchase.save(update_fields=['credited_at'])
             return purchase_data(purchase, session_key=session_key)
+        gateway, description = ({'provider': 'demo'}, None) if demo else checkout_gateway(purchase.amount_toman)
         attempt = PaymentAttempt.objects.create(purchase=purchase, amount_toman=purchase.amount_toman,
-            return_to_wallet=accepted,
-            provider='demo' if demo else 'zarinpal', environment=environment, status='created' if demo else 'unknown')
+            return_to_wallet=accepted, environment=environment, status='created' if demo else 'unknown', **gateway)
         if demo:
             _apply_verified(purchase, attempt, 'demo-package-' + str(purchase.pk))
             return purchase_data(purchase, session_key=session_key)
     try:
-        result = Zarinpal().request(amount_toman=attempt.amount_toman,
-            callback_url=settings.APP_BASE_URL + '/api/v1/payments/return/zarinpal')
+        result = request_gateway(attempt, description)
     except ProviderRejected:
-        PaymentAttempt.objects.filter(pk=attempt.pk).update(status='failed', checked_at=timezone.now())
+        PaymentAttempt.objects.filter(pk=attempt.pk).update(status='failed', checked_at=timezone.now(), zibal_merchant='')
         return purchase_data(purchase, session_key=session_key)
     except (ProviderUnknown, ProviderDisabled):
         # Retain the uncertain attempt; do not retry the request or grant credits.
@@ -209,7 +209,8 @@ def _apply_verified(purchase, attempt, reference, *, require_credit=False):
         raise APIError('credit_limit', 'موجودی حساب نیاز به بررسی دارد.', 409)
     attempt.status, attempt.provider_reference = 'verified', reference
     attempt.checked_at, attempt.lease_until = timezone.now(), None
-    attempt.save(update_fields=['status', 'provider_reference', 'checked_at', 'lease_until', 'updated_at'])
+    attempt.zibal_merchant = ''
+    attempt.save(update_fields=['status', 'provider_reference', 'checked_at', 'lease_until', 'zibal_merchant', 'updated_at'])
     FinancialEvent.objects.get_or_create(payment=attempt, kind='payment', defaults={'amount_toman': attempt.amount_toman})
     if unavailable:
         from .provider_services import request_refund
@@ -222,32 +223,35 @@ def _apply_verified(purchase, attempt, reference, *, require_credit=False):
 
 
 def verify_purchase(attempt_id):
-    meta = PaymentAttempt.objects.filter(pk=attempt_id, provider='zarinpal', purchase__isnull=False).values('purchase_id').first()
+    meta = PaymentAttempt.objects.filter(pk=attempt_id, provider__in=GATEWAY_PROVIDERS, purchase__isnull=False).values('purchase_id').first()
     if not meta:
         return
     with transaction.atomic():
         purchase = CreditPurchase.objects.select_for_update().get(pk=meta['purchase_id'])
-        attempt = PaymentAttempt.objects.select_for_update().get(pk=attempt_id)
+        attempt = PaymentAttempt.objects.defer('zibal_merchant').select_for_update().get(pk=attempt_id)
         if (attempt.environment != settings.PROVIDER_ENVIRONMENT or purchase.credited_at
                 or (attempt.return_to_wallet and attempt.refunds.filter(status='refunded').exists())
+                or (attempt.provider == 'zibal' and attempt.status not in {'pending', 'unknown'})
                 or not attempt.authority or (attempt.lease_until and attempt.lease_until > timezone.now())):
             return
-        attempt.lease_until = timezone.now() + timedelta(seconds=30)
+        claimed_lease = timezone.now() + VERIFY_LEASE
+        attempt.lease_until = claimed_lease
         attempt.save(update_fields=['lease_until'])
-        authority, amount = attempt.authority, attempt.amount_toman
     try:
-        result = Zarinpal().verify(authority=authority, amount_toman=amount)
-    except (ProviderUnknown, ProviderDisabled, ProviderRejected):
-        PaymentAttempt.objects.filter(pk=attempt_id).update(status='unknown', checked_at=timezone.now(), lease_until=None)
+        result = verify_gateway(attempt)
+    except (ProviderUnknown, ProviderDisabled, ProviderRejected) as exc:
+        record_verify_error(attempt, exc)
         return
     try:
         with transaction.atomic():
             purchase = CreditPurchase.objects.select_for_update().get(pk=meta['purchase_id'])
-            attempt = PaymentAttempt.objects.select_for_update().get(pk=attempt_id)
+            attempt = PaymentAttempt.objects.defer('zibal_merchant').select_for_update().get(pk=attempt_id)
+            if attempt.lease_until != claimed_lease:
+                return
             _apply_verified(purchase, attempt, result.reference)
     except IntegrityError:
         # A receipt already assigned to another purchase cannot mint more units.
-        PaymentAttempt.objects.filter(pk=attempt_id).exclude(status='verified').update(
+        PaymentAttempt.objects.filter(pk=attempt_id, lease_until=claimed_lease).exclude(status='verified').update(
             status='unknown', checked_at=timezone.now(), lease_until=None)
 
 

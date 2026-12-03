@@ -82,10 +82,10 @@ export function managementExplanation(value: unknown): string {
 }
 
 const values: Record<string, Record<string, string>> = {
-  payment_mode: { free: 'رایگان', gift: 'هدیه', sponsored: 'رایگان با هزینهٔ سرویس', wallet: 'کیف پول', gateway: 'درگاه بانکی', card: 'کارت‌به‌کارت', demo: 'آزمایشی', zarinpal: 'زرین‌پال' },
+  payment_mode: { free: 'رایگان', gift: 'هدیه', sponsored: 'رایگان با هزینهٔ سرویس', wallet: 'کیف پول', gateway: 'درگاه بانکی', card: 'کارت‌به‌کارت', demo: 'آزمایشی', zarinpal: 'زرین‌پال', zibal: 'زیبال' },
   category: {"appreciation": "تشکر و قدردانی", "encouragement": "دلگرمی و تشویق", "congratulations": "تبریک و شادی", "body": "بهداشت فردی", "breath": "بهداشت دهان", "noise": "آرامش و صدا", "shared_space": "فضای مشترک", "punctuality": "خوش‌قولی", "listening": "خوب گوش‌دادن", "conversation": "ادب در گفت‌وگو", "personal_space": "حریم شخصی", "phone_etiquette": "استفاده از تلفن", "neighbor": "حقوق همسایه", "parking": "پارک خودرو", "teamwork": "همکاری گروهی", "apology": "عذرخواهی", "good_wishes": "آرزوی روز خوب", "environment": "مراقبت از محیط", "custom": "متن دلخواه",
     repayment: 'درخواست برگرداندن پول', save_water: 'صرفه‌جویی در آب', save_electricity: 'صرفه‌جویی در برق'},
-  provider: { kavenegar: 'کاوه‌نگار', zarinpal: 'زرین‌پال', console: 'ثبت آزمایشی', demo: 'آزمایشی', gapgpt: 'گپ‌جی‌پی‌تی', ollama: 'مدل محلی', template: 'متن آماده' },
+  provider: { kavenegar: 'کاوه‌نگار', zarinpal: 'زرین‌پال', zibal: 'زیبال', console: 'ثبت آزمایشی', demo: 'آزمایشی', gapgpt: 'گپ‌جی‌پی‌تی', ollama: 'مدل محلی', template: 'متن آماده' },
   environment: { demo: 'آزمایشی', live: 'واقعی', sandbox: 'آزمایشی درگاه', production: 'واقعی' },
   action: { suspend: 'تعلیق کاربر', unsuspend: 'رفع تعلیق', tone: 'تغییر لحن', free_sending: 'تغییر ارسال رایگان', account_limits: 'تغییر سقف کاربر', halt: 'توقف ارسال', resume: 'ازسرگیری ارسال', message_texts: 'مشاهدهٔ متن پیام', attempt_texts: 'مشاهدهٔ متن درخواست', blacklist_viewed: 'مشاهدهٔ لیست سیاه', account_phones_viewed: 'مشاهدهٔ شمارهٔ کاربران', user_activity_viewed: 'مشاهدهٔ فعالیت کاربر', review: 'بررسی گزارش', close_report: 'بستن گزارش', hold_report: 'نگهداری گزارش', ack_alert: 'ثبت بررسی هشدار', confirm_refund: 'ثبت بازپرداخت', grant_package: 'فعال‌سازی بسته', approve_card: 'تأیید رسید', reject_card: 'رد رسید' },
 };

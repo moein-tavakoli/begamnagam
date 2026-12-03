@@ -6,19 +6,30 @@ WALLET_TERMS_VERSION = 'wallet-credit-v1'
 
 
 def gateway_problem():
-    if not settings.ZARINPAL_MERCHANT_ID:
-        return 'مرچنت زرین‌پال در env خصوصی تنظیم نشده است.'
-    try:
-        uuid.UUID(settings.ZARINPAL_MERCHANT_ID)
-    except (ValueError, TypeError, AttributeError):
-        return 'شناسهٔ مرچنت زرین‌پال معتبر نیست.'
-    if (settings.DEMO_MODE or settings.PAYMENT_BACKEND != 'zarinpal'
+    from urllib.parse import urlsplit
+    from .payment_gateways import GATEWAY_PROVIDERS
+
+    backend = settings.PAYMENT_BACKEND
+    if (settings.DEMO_MODE or backend not in GATEWAY_PROVIDERS
             or settings.PROVIDER_NETWORK_MODE != 'external' or not settings.LIVE_PROVIDERS_ENABLED
             or settings.PROVIDER_ENVIRONMENT != 'live'):
         return 'پروفایل پرداخت واقعی سرور هنوز آماده نشده است.'
-    if (settings.ZARINPAL_BASE_URL not in {'https://payment.zarinpal.com', 'https://api.zarinpal.com'}
-            or settings.ZARINPAL_REDIRECT_BASE != 'https://www.zarinpal.com'):
-        return 'نشانی درگاه واقعی معتبر نیست.'
+    if backend == 'zibal':
+        from .zibal_settings import settings_data, saved_settings
+        if not settings_data(saved_settings())['configured']:
+            return 'توکن زیبال را در تنظیمات پنل مدیریت وارد کنید.'
+        if urlsplit(settings.APP_BASE_URL).scheme != 'https':
+            return 'زیبال به دامنهٔ HTTPS ثبت‌شدهٔ سایت نیاز دارد.'
+    else:
+        if not settings.ZARINPAL_MERCHANT_ID:
+            return 'مرچنت زرین‌پال در env خصوصی تنظیم نشده است.'
+        try:
+            uuid.UUID(settings.ZARINPAL_MERCHANT_ID)
+        except (ValueError, TypeError, AttributeError):
+            return 'شناسهٔ مرچنت زرین‌پال معتبر نیست.'
+        if (settings.ZARINPAL_BASE_URL not in {'https://payment.zarinpal.com', 'https://api.zarinpal.com'}
+                or settings.ZARINPAL_REDIRECT_BASE != 'https://www.zarinpal.com'):
+            return 'نشانی درگاه واقعی معتبر نیست.'
     if not all([settings.OPERATIONS_OWNER, settings.PROVIDER_CONTRACT_APPROVED,
                 settings.REFUND_PROCESS_APPROVED, settings.SUPPORT_CONTACT,
                 settings.PILOT_RECIPIENT_HASHES, settings.SMS_RECIPIENT_POLICY == 'pilot',

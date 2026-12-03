@@ -299,6 +299,14 @@ test('gateway navigation is restricted to documented HTTPS hosts or explicit dem
   assert.throws(()=>approvedPaymentRedirect('https://sandbox.zarinpal.com/pg/StartPay/S123',false));
   assert.match(approvedPaymentRedirect('https://sandbox.zarinpal.com/pg/StartPay/S123',true),/^https:/);
   assert.match(approvedPaymentRedirect('https://www.zarinpal.com/pg/StartPay/A123',false),/^https:/);
+  assert.equal(approvedPaymentRedirect('https://gateway.zibal.ir/start/15966442233311', false),
+    'https://gateway.zibal.ir/start/15966442233311');
+  for (const unsafe of ['https://gateway.zibal.ir.evil.invalid/start/19', 'http://gateway.zibal.ir/start/19',
+    'https://gateway.zibal.ir:8443/start/19', 'https://gateway.zibal.ir/start/19/extra',
+    'https://user@gateway.zibal.ir/start/19', 'https://gateway.zibal.ir/start/19?url=x']) {
+    assert.throws(() => approvedPaymentRedirect(unsafe, false));
+  }
+  assert.throws(() => approvedPaymentRedirect('https://gateway.zibal.ir/start/19', true));
   assert.throws(()=>approvedPaymentRedirect('https://sandbox.zarinpal.com.evil.invalid/pg/StartPay/S123',false));
   assert.throws(()=>approvedPaymentRedirect('http://www.zarinpal.com/pg/StartPay/S123',false));
   assert.throws(()=>approvedPaymentRedirect('javascript:alert(1)',true));

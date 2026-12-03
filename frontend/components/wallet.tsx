@@ -3,7 +3,7 @@
 import { DigitInput } from "./digit-input";
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, approvedPaymentRedirect, createIdempotencyKey, errorMessage } from '@/lib/api';
+import { api, ApiError, openPaymentGateway, createIdempotencyKey, errorMessage } from '@/lib/api';
 import { walletEntryLabel, topupLabel, walletToman, type WalletState, type WalletTopup } from '@/lib/wallet';
 import { useApp } from './app-provider';
 import { AuthGate } from './auth-gate';
@@ -19,6 +19,7 @@ function isOpenTopup(topup: WalletTopup) {
 
 export function Wallet() {
   const { data, reload } = useApp();
+  const zibal = data?.payment_backend === 'zibal';
   const [wallet, setWallet] = useState<WalletState | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [result, setResult] = useState<WalletTopup | null>(null);
   const [recoveringTopup, setRecoveringTopup] = useState(false);
@@ -101,12 +102,13 @@ export function Wallet() {
       submitted = true;
       const response = await api<WalletTopup>('/wallet/topups', { method: 'POST', body: { amount_toman: amount, consent: form.get('consent') === 'on', terms_version: wallet.wallet_terms_version }, idempotencyKey: intent.current.key });
       setResult(response);
-      if (response.redirect_url) { window.location.assign(approvedPaymentRedirect(response.redirect_url, false)); return; }
+      if (response.redirect_url) { openPaymentGateway(response.redirect_url, false); return; }
       if (response.status === 'failed' || response.status === 'credited') intent.current = null;
       if (isOpenTopup(response)) setRecoveringTopup(true);
       await load(true); await reload();
     } catch (e) {
       setError(errorMessage(e));
+      if (e instanceof ApiError && e.code === 'invalid_amount') intent.current = null;
       if (submitted && e instanceof ApiError && [
         'network_error', 'request_timeout', 'service_error', 'invalid_response', 'invalid_gateway', 'payment_reconciliation',
       ].includes(e.code)) {
@@ -117,7 +119,7 @@ export function Wallet() {
     }
   }
   function continuePayment(url: string) {
-    try { window.location.assign(approvedPaymentRedirect(url, false)); }
+    try { openPaymentGateway(url, false); }
     catch (e) { setError(errorMessage(e)); }
   }
   return <div className="account-page wallet-page wrap"><div className="account-heading"><h1>کیف پول من</h1></div><ServiceState />
@@ -126,7 +128,7 @@ export function Wallet() {
       <section className="account-card"><h2>شارژ با درگاه بانکی</h2><ErrorBox message={error} />
         {result && <p className="wallet-status" role="status">{topupLabel(result.status)}</p>}
         {!wallet ? <button type="button" className="button secondary" onClick={() => void load()}>دریافت موجودی</button> : !wallet.wallet_enabled || !wallet.gateway_enabled ? <p className="muted">شارژ جدید کیف پول فعلاً فعال نیست. موجودی و سوابق قبلی حفظ شده‌اند.</p> : <form className="wallet-topup-form" onSubmit={topup}>
-          <label htmlFor="wallet-amount">مبلغ شارژ (تومان)</label><DigitInput id="wallet-amount" name="amount" type="number" min={1} max={2147483647} step={1} inputMode="numeric" required disabled={busy || needsPolling} />
+          <label htmlFor="wallet-amount">مبلغ شارژ (تومان)</label><DigitInput id="wallet-amount" name="amount" type="number" min={zibal ? 100 : 1} max={zibal ? 400_000_000 : 2_147_483_647} step={1} inputMode="numeric" required disabled={busy || needsPolling} />
           <label className="checkbox-label"><input name="consent" type="checkbox" required disabled={busy || needsPolling} /><span>می‌پذیرم که شارژ برای خرید بستهٔ پیام است، برداشت بانکی ندارد و برگشت هزینهٔ خرید به کیف پول انجام می‌شود.</span></label>
           <BusyButton className="button primary" busy={busy} disabled={needsPolling}>شارژ از درگاه بانکی</BusyButton>
         </form>}

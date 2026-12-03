@@ -9,6 +9,19 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.9.0 — 2026-12-03 — Add Zibal payments
+
+- Connect Zibal to credit-package purchases and wallet top-ups. Grant credit
+  after the provider confirms the saved order and exact amount. Retrying a
+  request or callback preserves its original payment.
+- Let the main admin add, replace or remove the encrypted merchant token and
+  edit the transaction description. Keep confirmation available for existing
+  payments when new payments are switched off in the panel.
+- Checked the payment and management flows with mocked Zibal responses and
+  browser fixtures at desktop and mobile widths. Local version. Live payments
+  require the approved server profile and a merchant configured by the admin.
+  [Setup and reconciliation](docs/wallet.fa.md#تنظیم-زیبال).
+
 ## 3.8.2 — 2026-11-22 — Keep the TV board at full width
 
 - Let the board use the full frame width. Open the lower panels with native

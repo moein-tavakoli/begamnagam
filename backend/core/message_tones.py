@@ -7,8 +7,8 @@ TONES = (
      'description': 'صریح‌تر و جدی، با حفظ احترام.',
      'instruction': 'Use firm, direct, serious Persian with less softening. Keep the source purpose clear, including positive feelings. Stay civil; do not belittle the person.'},
     {'id': 'blunt', 'field': 'tone_blunt_enabled', 'label': 'رُک',
-     'description': 'همان حرف خودت با کمترین تغییر؛ بدون فحش و بی‌احترامی.',
-     'instruction': 'Be plain and direct, not angry. Preserve the exact cleaned source whenever safe, civil, clear and within the length limit. Make only strictly necessary edits to remove abuse or fit length without losing meaning. Keep colloquial wording and familiar address. No added politeness, pleasantries, thanks, wishes, complaints, anger or literary language. No insults, belittling, disrespect, threats or private details.'},
+     'description': 'صریح و خودمانی با کمترین تغییر؛ بدون توهین، تهدید یا محتوای جنسی.',
+     'instruction': 'Use plain, direct, colloquial Persian. Preserve an already safe, civil, clear source as closely as possible. Make only necessary edits for clarity or length. Preserve familiar address. Do not add pleasantries, anger or literary language. Reject sexual wording or intent, even when phrased casually or as a joke.'},
 )
 
 # Historical snapshots and explicit legacy API input retain their original policy.
@@ -49,7 +49,7 @@ def review_instruction(tone):
     criteria = {
         'polite': 'Calm and respectful language in the original register; ordinary colloquial friendliness is sufficient.',
         'firm': 'Direct, clear and respectful language in the original register; no invented anger, complaint or excessive softening.',
-        'blunt': 'Plain, direct language with the least necessary change. An already civil, clear source can match exactly. No added formality, literary wording, pleasantries, anger or disrespect.',
+        'blunt': 'Plain, direct language with the least necessary change. An already civil, clear source can match exactly. No added formality, literary wording, pleasantries, anger or disrespect. Directness does not permit sexual content.',
         'angry': 'Terse and serious language; frustration only when supported by the source. No invented hostility or abuse.',
     }
     if tone is None:

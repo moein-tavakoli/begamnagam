@@ -2,10 +2,24 @@
 from django.test import SimpleTestCase
 
 from .draft_guard import sanitize_draft, validate_polite_body
-from .moderation import ModerationRejected
+from .moderation import ModerationRejected, moderate
 
 
 class DraftGuardTests(SimpleTestCase):
+    def test_explicit_sexual_wording_is_rejected_by_all_local_checks(self):
+        examples = (
+            'بکنمت؟', 'می‌خوام بِـکُنَمِت', 'می‌ک🙂نمت', 'ب ک ن م ت',
+            'عکس لختت رو بفرست', 'رابطه‌ی جنسی می‌خوام', 'کیرت رو نشون بده',
+        )
+        for text in examples:
+            for check in (moderate, sanitize_draft, lambda value: validate_polite_body(value, max_units=130)):
+                with self.subTest(text=text, check=check), self.assertRaisesMessage(ModerationRejected, 'sexual_content'):
+                    check(text)
+        for text in ('دوستت دارم!', 'منو ببخش داداش', 'میخوام درستش بکنم.', 'کسی به در دست نزند.'):
+            with self.subTest(text=text):
+                self.assertEqual(sanitize_draft(text), text)
+                self.assertEqual(validate_polite_body(text, max_units=130), text)
+
     def test_personal_names_alone_are_not_contact_details(self):
         for text in ['علی رضایی، از کمکت ممنونم!',
                      'از سارا و محمد بابت کمکتون ممنونم 😊',

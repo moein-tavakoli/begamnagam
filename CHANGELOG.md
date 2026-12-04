@@ -9,6 +9,14 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.16.1 — 2026-12-04 — Reject sexual content in message drafts
+
+- Clarify the blunt tone and reject sexual language before rewriting and at
+  the final delivery check. Make the rule explicit in the generation and
+  independent review prompts used by both providers.
+- Verified with PostgreSQL and Redis and mocked model and SMS responses,
+  including a previously sealed message awaiting dispatch. This version is local.
+
 ## 3.16.0 — 2026-12-04 — Remove uncertain SMS rows from management lists
 
 - Let staff remove an uncertain SMS from the regular management lists and find

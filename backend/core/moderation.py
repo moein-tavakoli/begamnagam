@@ -123,6 +123,40 @@ class RewriteUnavailable(Exception):
     pass
 
 
+_PERSIAN_VARIANTS = str.maketrans({'ي': 'ی', 'ى': 'ی', 'ك': 'ک', 'أ': 'ا', 'إ': 'ا', 'ٱ': 'ا', 'ة': 'ه'})
+
+
+def normalize_content_words(text):
+    value = unicodedata.normalize('NFKC', text).translate(_PERSIAN_VARIANTS)
+    value = ''.join(char for char in value if char != '\u0640'
+                    and unicodedata.category(char) not in {'Mn', 'Cf'})
+    return re.sub(r'\s+', ' ', value).strip()
+
+
+def content_word_pattern(words, *, suffix=''):
+    # Allow punctuation and spacing within a known term, while requiring word boundaries.
+    alternatives = []
+    for word in sorted(set(words), key=len, reverse=True):
+        letters = re.sub(r'\s+', '', normalize_content_words(word))
+        alternatives.append(r'[\W_]*'.join(re.escape(char) for char in letters))
+    return re.compile(r'(?<!\w)(?:' + '|'.join(alternatives) + ')' + suffix + r'(?!\w)', re.I)
+
+
+_SEXUAL_CONTENT = content_word_pattern([
+    'بکنمت', 'میکنمت', 'سکس', 'سکسی', 'سکستینگ', 'پورن', 'پورنوگرافی',
+    'رابطه جنسی', 'رابطه ی جنسی', 'ارتباط جنسی', 'درخواست جنسی', 'پیشنهاد جنسی',
+    'عکس لخت', 'عکس برهنه', 'عکس سکسی', 'عکس نود', 'فیلم پورن',
+    'خودارضایی', 'استمنا', 'استمناء', 'ارگاسم', 'جق', 'جلق', 'کیر', 'کص', 'کوس',
+    'sex', 'sexual', 'sexy', 'sexting', 'porn', 'pornography', 'nude', 'nudes',
+], suffix=r'(?:ها|های|هایی|مان|تان|شان|مون|تون|شون|ام|ات|اش|م|ت|ش|ی)?')
+
+
+def reject_sexual_content(value):
+    """Check normalized wording before it can be stripped or approved."""
+    if _SEXUAL_CONTENT.search(value):
+        raise ModerationRejected('sexual_content')
+
+
 def rejection_feedback(reason):
     """Fixed user guidance; no model explanation or private content is echoed."""
     if reason == 'trial_wording_unavailable':
@@ -141,12 +175,14 @@ def rejection_feedback(reason):
         return ('rewrite_output_rejected', 'نسخهٔ آماده‌شده تأیید نشد؛ پیام ارسال نشد. می‌توانی متن را ساده‌تر بنویسی و دوباره امتحان کنی.')
     if reason in {'contact_details', 'generation_private', 'review_private'}:
         return ('moderation_rejected', 'متن یا بازنویسی آن از نظر حریم خصوصی تأیید نشد؛ اطلاعات شخصی، نشانی و راه تماس را در پیام ننویس.')
+    if reason == 'sexual_content':
+        return ('moderation_rejected', 'محتوای جنسی در پیامک مجاز نیست. برای ادامه، واژه‌ها و درخواست‌های جنسی را از متن حذف کن.')
     if reason == 'unsafe_content':
         return ('moderation_rejected', 'در متن عبارت نامجاز تشخیص داده شد. خواسته‌ات را دربارهٔ رفتار مشخص و بدون توهین، تهدید یا آزار بنویس.')
     if reason == 'generation_unsafe':
-        return ('moderation_rejected', 'مدل نتوانست این متن را به شکل ایمن آماده کند. خواسته‌ات را بدون تحقیر، تهدید یا آزار بیان کن.')
+        return ('moderation_rejected', 'مدل نتوانست این متن را به شکل ایمن آماده کند. خواسته‌ات را بدون تحقیر، تهدید، آزار یا محتوای جنسی بیان کن.')
     if reason == 'review_unsafe':
-        return ('moderation_rejected', 'بازبین نتوانست ایمنی پیام را تأیید کند. خواسته‌ات را بدون تحقیر، تهدید یا آزار بیان کن.')
+        return ('moderation_rejected', 'بازبین نتوانست ایمنی پیام را تأیید کند. خواسته‌ات را بدون تحقیر، تهدید، آزار یا محتوای جنسی بیان کن.')
     return ('moderation_rejected', 'این متن برای آماده‌سازی تأیید نشد؛ منظورت را روشن‌تر و ساده‌تر بنویس.')
 
 
@@ -159,6 +195,7 @@ def normalized(text):
 
 def moderate(text):
     value = normalized(text)
+    reject_sexual_content(value.translate(_PERSIAN_VARIANTS))
     compact = re.sub(r"[\W_]", "", value)
     if FORBIDDEN.search(value) or FORBIDDEN.search(compact):
         raise ModerationRejected("unsafe_content")

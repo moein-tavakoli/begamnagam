@@ -18,6 +18,18 @@ STYLE_GUIDANCE = 'واژه‌های روزمرهٔ کاربر را نگه دار
     GAPGPT_TIMEOUT_SECONDS=5,
 )
 class ReviewPromptContractTests(SimpleTestCase):
+    def test_explicit_generated_text_is_blocked_before_the_reviewer(self):
+        from .gapgpt import GapGPTRejected
+
+        opener = Mock()
+        opener.open.return_value = fixtures._Response(fixtures._completion(
+            {'allowed': True, 'message': 'بکنمت؟'}
+        ))
+        with patch('core.gapgpt.urllib.request.build_opener', return_value=opener), \
+                self.assertRaisesMessage(GapGPTRejected, 'sexual_content'):
+            rewrite_message('حلالم کن داداش', max_units=140, message_tone='blunt')
+        self.assertEqual(opener.open.call_count, 1)
+
     def test_blunt_review_requests_only_the_exact_classification_schema(self):
         source = 'حلالم کن داداش'
         opener = Mock()
@@ -37,6 +49,7 @@ class ReviewPromptContractTests(SimpleTestCase):
         generation = json.loads(opener.open.call_args_list[0].args[0].data)['messages'][0]['content']
         self.assertIn(STYLE_GUIDANCE, generation)
         self.assertIn('Preserve the source purpose', generation)
+        self.assertIn('Reject sexual slang and sexual requests', generation)
         prompt = json.loads(opener.open.call_args_list[1].args[0].data)['messages'][0][
             'content'
         ]
@@ -44,6 +57,7 @@ class ReviewPromptContractTests(SimpleTestCase):
         self.assertNotIn('Preserve the exact cleaned source whenever', prompt)
         self.assertIn('Do not rewrite', prompt)
         self.assertNotIn(STYLE_GUIDANCE, prompt)
+        self.assertIn('sexual wording in either source or candidate', prompt)
         marker = 'Required classification JSON schema: '
         self.assertIn(marker, prompt)
         schema = json.loads(prompt.split(marker)[1])
@@ -116,6 +130,8 @@ class ReviewPromptContractTests(SimpleTestCase):
         self.assertNotIn(STYLE_GUIDANCE, prompt)
         generation = json.loads(opener.open.call_args_list[0].args[0].data)['messages'][0]['content']
         self.assertIn(STYLE_GUIDANCE, generation)
+        self.assertIn('Reject sexual slang and sexual requests', generation)
+        self.assertIn('sexual wording in either source or candidate', prompt)
         schema = json.loads(prompt.split('Required classification JSON schema: ')[1])
         self.assertEqual(set(schema['required']), set(payload['format']['required']))
         self.assertFalse(schema['additionalProperties'])

@@ -131,6 +131,24 @@ class BoundaryCases:
             self.assertEqual(Outbox.objects.get().last_error_code, 'moderation_rejected')
             self.assertEqual(Account.objects.get(user=self.user).free_sends_remaining, 3)
 
+    def test_previously_sealed_sexual_body_is_blocked_before_provider_submission(self):
+        from .freeform import signature
+
+        with self.live():
+            quote = self.quote()
+            self.queue(quote)
+            preview = Preview.objects.get(pk=quote['preview_id'])
+            preview.generated_body = 'بکنمت؟'
+            preview.full_sms = preview.full_sms.replace(quote['rewritten_text'], preview.generated_body)
+            preview.review_signature = signature(preview)
+            preview.save(update_fields=['generated_body', 'full_sms', 'review_signature'])
+            Order.objects.update(full_sms=preview.full_sms)
+            with patch('core.provider_delivery.Kavenegar.submit', return_value=SMSResult('accepted', '803', 1000)) as wire:
+                submit_delivery(Outbox.objects.get().pk)
+            wire.assert_not_called()
+            self.assertEqual(Outbox.objects.get().last_error_code, 'moderation_rejected')
+            self.assertEqual(Account.objects.get(user=self.user).free_sends_remaining, 3)
+
     def test_unverified_account_or_missing_csrf_cannot_submit_directly(self):
         anonymous = Client()
         self.assertEqual(self.post('/orders', {}, anonymous).status_code, 401)

@@ -1,8 +1,8 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from core.models import (AbuseReport, Account, Invitation, InvitationSend, KavenegarSettings,
-                         ManualPayment, ManualPaymentSettings, MessageAttempt, Order, OTPChallenge,
-                         Preview, SupportMessage)
+                         ManualPayment, ManualPaymentSettings, MessageAttempt, Order, OTPChallenge, PaymentAttempt,
+                         Preview, SupportMessage, ZibalSettings)
 from core.privacy import decrypt, encrypt
 
 
@@ -17,6 +17,8 @@ class Command(BaseCommand):
         try:
             with transaction.atomic():
                 for model, field in [
+                    # Payment verification locks its attempt before locking Account.
+                    (PaymentAttempt, 'zibal_merchant'),
                     (MessageAttempt, 'original_text'), (MessageAttempt, 'recipient_phone'),
                     (Account, 'phone_cipher'), (OTPChallenge, 'phone_cipher'),
                     (Order, 'recipient_cipher'), (Order, 'text'), (Order, 'full_sms'),
@@ -25,8 +27,12 @@ class Command(BaseCommand):
                     (ManualPaymentSettings, 'card_number'), (ManualPayment, 'card_number'),
                     (ManualPayment, 'receipt_reference'), (ManualPayment, 'confirmed_reference'),
                     (SupportMessage, 'text'), (KavenegarSettings, 'api_key'),
+                    (ZibalSettings, 'merchant'),
                 ]:
-                    for obj in model.objects.select_for_update().iterator(chunk_size=200):
+                    records = model.objects.select_for_update()
+                    if model is PaymentAttempt:
+                        records = records.filter(provider='zibal').exclude(zibal_merchant='')
+                    for obj in records.iterator(chunk_size=200):
                         value = getattr(obj, field)
                         if not value:
                             continue

@@ -75,7 +75,7 @@ if (GAPGPT_BASE_URL != 'https://api.gapgpt.app/v1' or not 1 <= GAPGPT_TIMEOUT_SE
 SMS_BACKEND = os.getenv("SMS_BACKEND", "console")
 PAYMENT_BACKEND = os.getenv("PAYMENT_BACKEND", "demo")
 
-if SMS_BACKEND not in {"console", "disabled", "kavenegar"} or PAYMENT_BACKEND not in {"demo", "disabled", "zarinpal"}:
+if SMS_BACKEND not in {"console", "disabled", "kavenegar"} or PAYMENT_BACKEND not in {"demo", "disabled", "zarinpal", "zibal"}:
     raise ImproperlyConfigured("Unknown provider backend")
 
 if AI_MODE not in {"template", "ollama", "gapgpt"} or PRICE_TOMAN < 1:
@@ -263,10 +263,11 @@ if PROVIDER_NETWORK_MODE == 'external':
         raise ImproperlyConfigured('Real SMS requires credentials and the official HTTPS Kavenegar endpoint')
     if SMS_BACKEND == 'kavenegar' and SMS_RECIPIENT_POLICY == 'pilot' and not PILOT_RECIPIENT_HASHES:
         raise ImproperlyConfigured('Pilot SMS requires an explicit recipient allowlist')
-    if PAYMENT_BACKEND == 'zarinpal' and not all([
-            ZARINPAL_MERCHANT_ID, OPERATIONS_OWNER, PROVIDER_CONTRACT_APPROVED, REFUND_PROCESS_APPROVED,
+    if PAYMENT_BACKEND in {'zarinpal', 'zibal'} and not all([
+            PAYMENT_BACKEND == 'zibal' or ZARINPAL_MERCHANT_ID,
+            OPERATIONS_OWNER, PROVIDER_CONTRACT_APPROVED, REFUND_PROCESS_APPROVED,
             PILOT_RECIPIENT_HASHES, SMS_RECIPIENT_POLICY == 'pilot']):
-        raise ImproperlyConfigured('Paid activation requires merchant credentials and operations/contract/refund pilot approval')
+        raise ImproperlyConfigured('Paid activation requires operations/contract/refund pilot approval and a merchant for Zarinpal')
     if OTP_BACKEND == 'kavenegar' and KAVENEGAR_OTP_MODE == 'lookup' and not KAVENEGAR_OTP_TEMPLATE:
         raise ImproperlyConfigured('Kavenegar lookup OTP requires an approved template')
     if min(SMS_MAX_COST_RIAL, OTP_MAX_COST_RIAL) <= 0 or (not PROVIDER_DAILY_BUDGET_UNLIMITED and PROVIDER_DAILY_BUDGET_RIAL <= 0):
@@ -286,7 +287,7 @@ for fallback_key in PHONE_ENCRYPTION_FALLBACK_KEYS:
     except (ValueError, TypeError):
         raise ImproperlyConfigured('Invalid fallback encryption key') from None
 
-if PROVIDER_NETWORK_MODE == 'external' and PAYMENT_BACKEND == 'zarinpal' and (not SUPPORT_CONTACT or not flag('TERMS_APPROVED') or not flag('PRIVACY_POLICY_APPROVED')):
+if PROVIDER_NETWORK_MODE == 'external' and PAYMENT_BACKEND in {'zarinpal', 'zibal'} and (not SUPPORT_CONTACT or not flag('TERMS_APPROVED') or not flag('PRIVACY_POLICY_APPROVED')):
     raise ImproperlyConfigured('External activation requires support contact and reviewed terms/privacy policy')
 
 CELERY_TASK_DEFAULT_QUEUE = os.getenv('CELERY_TASK_DEFAULT_QUEUE', 'celery')

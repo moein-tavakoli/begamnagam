@@ -690,8 +690,11 @@ Idempotency-Key: <stored uuid>
 درگاه، `redirect_url` را به‌صورت دکمهٔ بازکردن مرورگر بفرستید. `Status=OK`،
 اسکرین‌شات یا برگشت کاربر اثبات پرداخت نیست؛ `GET /credit-purchases/{id}`
 را بخوانید تا وضعیت `credited` سرور ثبت شود، سپس اعتبار را تازه بگیرید.
-callback فعلی `/api/v1/payments/return/zarinpal` و verify مستقل سرور برقرارند؛
-مسیر callback ربات جایگزین آن نیست. timeout/unknown کلید خرید جدید نمی‌سازد.
+بازگشت پرداخت روی سایت از `/api/v1/payments/return/zarinpal` یا
+`/api/v1/payments/return/zibal` انجام می‌شود. زیبال برای باز کردن درگاه
+`Referer` دامنهٔ ثبت‌شده را می‌خواهد. لینک پرداخت زیبال را از صفحهٔ پرداخت
+سایت باز کنید. تأیید از سرور انجام می‌شود و در timeout/unknown همان کلید
+خرید را حفظ کنید.
 
 در کارت‌به‌کارت، کارت و `receipt_channels` از snapshot خرید می‌آیند؛ رسید
 را همان‌جا بفرستید، سپس

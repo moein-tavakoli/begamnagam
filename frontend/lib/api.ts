@@ -241,8 +241,24 @@ export function errorMessage(error: unknown): string {
 
 export function approvedPaymentRedirect(value: string, demo: boolean): string {
   const url = new URL(value);
+  if (!demo && url.origin === 'https://gateway.zibal.ir' && !url.username && !url.password &&
+      !url.search && !url.hash && /^\/start\/[1-9][0-9]{0,18}$/.test(url.pathname)) return url.href;
   const hosts = demo ? ['www.zarinpal.com', 'sandbox.zarinpal.com'] : ['www.zarinpal.com'];
   if (url.protocol === 'https:' && hosts.includes(url.hostname) && url.pathname.startsWith('/pg/StartPay/')) return url.href;
   if (demo && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && url.pathname.startsWith('/pg/StartPay/')) return url.href;
   throw new ApiError('نشانی درگاه معتبر نیست؛ از سابقه وضعیت را بررسی کن.', 'invalid_gateway');
+}
+
+export function openPaymentGateway(value: string, demo: boolean): void {
+  const url = approvedPaymentRedirect(value, demo);
+  if (new URL(url).hostname !== 'gateway.zibal.ir') {
+    window.location.assign(url);
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = url;
+  link.referrerPolicy = 'origin';
+  document.body.append(link);
+  link.click();
+  link.remove();
 }

@@ -110,12 +110,12 @@ class PackageTests(TestCase):
 
     @override_settings(DEMO_MODE=False, PAYMENT_BACKEND='zarinpal', PROVIDER_ENVIRONMENT='live')
     def test_snapshot_survives_package_edit_and_duplicate_verified_callback_grants_once(self):
-        with patch('core.packages.Zarinpal.request', return_value=PaymentRequest('A'+'x'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'x'*20)) as request:
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest('A'+'x'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'x'*20)) as request:
             result = self.purchase(); self.assertEqual(result.status_code, 200, result.content)
             request.assert_called_once_with(amount_toman=10000, callback_url='http://localhost:3000/api/v1/payments/return/zarinpal')
         purchase = CreditPurchase.objects.get(); attempt = PaymentAttempt.objects.get()
         MessagePackage.objects.filter(pk=self.package.pk).update(message_count=1000, price_toman=2000000, active=False)
-        with patch('core.packages.Zarinpal.verify', return_value=VerifiedPayment('12345')) as verify:
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('12345')) as verify:
             verify_purchase(attempt.pk); verify_purchase(attempt.pk)
             verify.assert_called_once_with(authority=attempt.authority, amount_toman=10000)
         self.assertEqual(self.remaining(live=True), 3); self.assertEqual(self.remaining(), 0)
@@ -128,7 +128,7 @@ class PackageTests(TestCase):
     @override_settings(DEMO_MODE=False, PAYMENT_BACKEND='zarinpal', PROVIDER_ENVIRONMENT='live')
     def test_lost_request_and_fake_callback_never_grant_or_repeat_request(self):
         key = uuid.uuid4()
-        with patch('core.packages.Zarinpal.request', side_effect=ProviderUnknown) as request:
+        with patch('core.providers.zarinpal.Zarinpal.request', side_effect=ProviderUnknown) as request:
             self.assertEqual(self.purchase(key).json()['status'], 'unknown')
             self.assertEqual(self.purchase(key).json()['status'], 'unknown')
             self.assertEqual(self.purchase().status_code, 409)
@@ -138,13 +138,13 @@ class PackageTests(TestCase):
 
     @override_settings(DEMO_MODE=False, PAYMENT_BACKEND='zarinpal', PROVIDER_ENVIRONMENT='live')
     def test_verification_timeout_and_mismatched_snapshot_do_not_grant(self):
-        with patch('core.packages.Zarinpal.request', return_value=PaymentRequest('A'+'z'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'z'*20)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest('A'+'z'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'z'*20)):
             self.purchase()
         attempt = PaymentAttempt.objects.get()
-        with patch('core.packages.Zarinpal.verify', side_effect=ProviderUnknown): verify_purchase(attempt.pk)
+        with patch('core.providers.zarinpal.Zarinpal.verify', side_effect=ProviderUnknown): verify_purchase(attempt.pk)
         self.assertEqual(self.remaining(live=True), 0)
         PaymentAttempt.objects.filter(pk=attempt.pk).update(amount_toman=1)
-        with patch('core.packages.Zarinpal.verify', return_value=VerifiedPayment('9876')), self.assertRaises(APIError):
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('9876')), self.assertRaises(APIError):
             verify_purchase(attempt.pk)
         self.assertEqual(self.remaining(live=True), 0)
 
@@ -193,15 +193,15 @@ class PackageTests(TestCase):
 
     @override_settings(DEMO_MODE=False, PAYMENT_BACKEND='zarinpal', PROVIDER_ENVIRONMENT='live')
     def test_provider_reference_reuse_cannot_credit_another_purchase(self):
-        with patch('core.packages.Zarinpal.request', return_value=PaymentRequest('A'+'a'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'a'*20)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest('A'+'a'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'a'*20)):
             self.purchase()
         first = PaymentAttempt.objects.get()
-        with patch('core.packages.Zarinpal.verify', return_value=VerifiedPayment('778899')):
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('778899')):
             verify_purchase(first.pk)
-        with patch('core.packages.Zarinpal.request', return_value=PaymentRequest('A'+'b'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'b'*20)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest('A'+'b'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'b'*20)):
             self.purchase()
         second = PaymentAttempt.objects.exclude(pk=first.pk).get()
-        with patch('core.packages.Zarinpal.verify', return_value=VerifiedPayment('778899')):
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('778899')):
             verify_purchase(second.pk)
         self.assertEqual(self.remaining(live=True), 3)
         self.assertEqual(CreditEntry.objects.filter(kind='purchase').count(), 1)
@@ -219,7 +219,7 @@ class PackageTests(TestCase):
         with override_settings(DEMO_MODE=False, PROVIDER_ENVIRONMENT='live', PAYMENT_BACKEND='disabled'):
             self.assertEqual(self.client.get('/api/v1/credit-purchases').json()['purchases'], [])
             self.assertEqual(self.client.get(f'/api/v1/credit-purchases/{purchase.pk}').status_code, 404)
-            with patch('core.packages.Zarinpal.request') as bank:
+            with patch('core.providers.zarinpal.Zarinpal.request') as bank:
                 response = self.post('/credit-purchases', {'package_id': self.package.pk, 'package_revision': 0},
                     HTTP_IDEMPOTENCY_KEY=str(key))
                 self.assertEqual(response.json()['error']['code'], 'idempotency_conflict'); bank.assert_not_called()
@@ -233,7 +233,7 @@ class PackageTests(TestCase):
             package_name=self.package.name, message_count=3, amount_toman=10000, environment='sandbox')
         attempt = PaymentAttempt.objects.create(purchase=purchase, amount_toman=10000, provider='zarinpal', environment='sandbox',
             status='pending', authority='A'+'s'*20, redirect_url='https://sandbox.zarinpal.com/pg/StartPay/A'+'s'*20)
-        with override_settings(DEMO_MODE=False, PROVIDER_ENVIRONMENT='live'), patch('core.packages.Zarinpal.verify') as bank:
+        with override_settings(DEMO_MODE=False, PROVIDER_ENVIRONMENT='live'), patch('core.providers.zarinpal.Zarinpal.verify') as bank:
             self.assertFalse(has_open_checkout(self.user))
             verify_payment(attempt.pk); bank.assert_not_called()
             with patch('core.views.limited') as limit, patch('core.tasks.verify_provider_payment.delay') as queue:
@@ -286,12 +286,12 @@ class PackageConcurrencyTests(TransactionTestCase):
         from .models import SiteLimits
         from .payment_options import WALLET_TERMS_VERSION
         SiteLimits.objects.update_or_create(pk=1, defaults={'wallet_enabled': True, 'gateway_enabled': True})
-        with patch('core.packages.Zarinpal.request', return_value=PaymentRequest('A'+'p'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'p'*20)):
+        with patch('core.providers.zarinpal.Zarinpal.request', return_value=PaymentRequest('A'+'p'*20, 'https://www.zarinpal.com/pg/StartPay/A'+'p'*20)):
             with patch('core.payment_options.gateway_problem', return_value=''):
                 begin_purchase(self.user, {'package_id': self.package.pk, 'package_revision': 0,
                     'wallet_consent': True, 'wallet_terms_version': WALLET_TERMS_VERSION}, str(uuid.uuid4()))
         attempt = PaymentAttempt.objects.get()
-        with patch('core.packages.Zarinpal.verify', return_value=VerifiedPayment('445566')):
+        with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('445566')):
             self.parallel(lambda user: verify_purchase(attempt.pk))
         self.assertEqual(Account.objects.get(user=self.user).purchased_sends_remaining, 3)
         self.assertEqual(CreditEntry.objects.filter(kind='purchase').count(), 1)

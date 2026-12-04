@@ -6,7 +6,7 @@ from unicodedata import decimal
 OPAQUE_FIELDS = frozenset({
     'id', 'username', 'password', 'password1', 'password2', 'old_password',
     'new_password1', 'new_password2', 'csrfmiddlewaretoken', 'token', 'signature',
-    'authority', 'status', 'category', 'message_tone', 'source_mode', 'source',
+    'authority', 'merchant', 'status', 'category', 'message_tone', 'source_mode', 'source',
 })
 OPAQUE_SUFFIXES = ('_id', '_token', '_signature', '_key', '_hash', '_digest', '_cipher', '_version')
 

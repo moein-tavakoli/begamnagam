@@ -13,7 +13,9 @@ from django.utils import timezone
 
 from .models import Account, FinancialEvent, Order, PaymentAttempt, Refund, WalletEntry, WalletTopup
 from .payment_options import WALLET_TERMS_VERSION, options
-from .providers import Zarinpal, ProviderDisabled, ProviderRejected, ProviderUnknown
+from .payment_gateways import (GATEWAY_PROVIDERS, VERIFY_LEASE, checkout_gateway, record_verify_error,
+                               request_gateway, verify_gateway)
+from .providers import ProviderDisabled, ProviderRejected, ProviderUnknown
 from .services import APIError, limited
 
 
@@ -34,7 +36,7 @@ def summary(user):
 
 
 def topup_data(topup):
-    attempt = PaymentAttempt.objects.filter(wallet_topup=topup).first()
+    attempt = PaymentAttempt.objects.filter(wallet_topup=topup).defer('zibal_merchant').first()
     status = 'credited' if topup.credited_at else attempt.status if attempt else 'unknown'
     return {'id': str(topup.pk), 'amount_toman': topup.amount_toman, 'status': status,
         'created_at': topup.created_at, 'redirect_url': attempt.redirect_url if attempt and status == 'pending' else None}
@@ -87,13 +89,13 @@ def begin_topup(user, data, key):
             raise APIError('payment_reconciliation', 'یک پرداخت باز داری؛ ابتدا وضعیت آن را بررسی کن.', 409)
         topup = WalletTopup.objects.create(owner=user, idempotency_key=key, amount_toman=data['amount_toman'],
             environment=settings.PROVIDER_ENVIRONMENT, consent_at=timezone.now(), terms_version=WALLET_TERMS_VERSION)
-        attempt = PaymentAttempt.objects.create(wallet_topup=topup, provider='zarinpal', environment=topup.environment,
-            amount_toman=topup.amount_toman, status='unknown', return_to_wallet=True)
+        gateway, description = checkout_gateway(topup.amount_toman)
+        attempt = PaymentAttempt.objects.create(wallet_topup=topup, environment=topup.environment,
+            amount_toman=topup.amount_toman, status='unknown', return_to_wallet=True, **gateway)
     try:
-        result = Zarinpal().request(amount_toman=attempt.amount_toman,
-            callback_url=settings.APP_BASE_URL + '/api/v1/payments/return/zarinpal')
+        result = request_gateway(attempt, description)
     except ProviderRejected:
-        PaymentAttempt.objects.filter(pk=attempt.pk).update(status='failed', checked_at=timezone.now())
+        PaymentAttempt.objects.filter(pk=attempt.pk).update(status='failed', checked_at=timezone.now(), zibal_merchant='')
         return topup_data(topup)
     except (ProviderUnknown, ProviderDisabled):
         return topup_data(topup)
@@ -105,28 +107,31 @@ def begin_topup(user, data, key):
 
 
 def verify_topup(attempt_id):
-    meta = PaymentAttempt.objects.filter(pk=attempt_id, provider='zarinpal', wallet_topup__isnull=False).values('wallet_topup_id').first()
+    meta = PaymentAttempt.objects.filter(pk=attempt_id, provider__in=GATEWAY_PROVIDERS, wallet_topup__isnull=False).values('wallet_topup_id').first()
     if not meta:
         return
     with transaction.atomic():
         topup = WalletTopup.objects.select_for_update().get(pk=meta['wallet_topup_id'])
-        attempt = PaymentAttempt.objects.select_for_update().get(pk=attempt_id)
+        attempt = PaymentAttempt.objects.defer('zibal_merchant').select_for_update().get(pk=attempt_id)
         if attempt.environment != settings.PROVIDER_ENVIRONMENT:
             return
-        if topup.credited_at or not attempt.authority or (attempt.lease_until and attempt.lease_until > timezone.now()):
+        if (topup.credited_at or (attempt.provider == 'zibal' and attempt.status not in {'pending', 'unknown'})
+                or not attempt.authority or (attempt.lease_until and attempt.lease_until > timezone.now())):
             return
-        attempt.lease_until = timezone.now() + timedelta(seconds=30)
+        claimed_lease = timezone.now() + VERIFY_LEASE
+        attempt.lease_until = claimed_lease
         attempt.save(update_fields=['lease_until'])
-        authority, amount = attempt.authority, attempt.amount_toman
     try:
-        verified = Zarinpal().verify(authority=authority, amount_toman=amount)
-    except (ProviderUnknown, ProviderRejected, ProviderDisabled):
-        PaymentAttempt.objects.filter(pk=attempt_id).update(status='unknown', checked_at=timezone.now(), lease_until=None)
+        verified = verify_gateway(attempt)
+    except (ProviderUnknown, ProviderRejected, ProviderDisabled) as exc:
+        record_verify_error(attempt, exc)
         return
     try:
         with transaction.atomic():
             topup = WalletTopup.objects.select_for_update().get(pk=meta['wallet_topup_id'])
-            attempt = PaymentAttempt.objects.select_for_update().get(pk=attempt_id)
+            attempt = PaymentAttempt.objects.defer('zibal_merchant').select_for_update().get(pk=attempt_id)
+            if attempt.lease_until != claimed_lease:
+                return
             if topup.credited_at:
                 return
             if attempt.amount_toman != topup.amount_toman or attempt.environment != topup.environment:
@@ -134,19 +139,21 @@ def verify_topup(attempt_id):
             # Persist proof first; all following writes roll back on any mismatch.
             attempt.status, attempt.provider_reference = 'verified', verified.reference
             attempt.checked_at, attempt.lease_until = timezone.now(), None
-            attempt.save(update_fields=['status', 'provider_reference', 'checked_at', 'lease_until', 'updated_at'])
+            attempt.zibal_merchant = ''
+            attempt.save(update_fields=['status', 'provider_reference', 'checked_at', 'lease_until', 'zibal_merchant', 'updated_at'])
             account = Account.objects.get(user_id=topup.owner_id)
-            movement(account, 'topup', amount, topup.environment, topup=topup)
-            FinancialEvent.objects.get_or_create(payment=attempt, kind='payment', defaults={'amount_toman': amount})
+            movement(account, 'topup', topup.amount_toman, topup.environment, topup=topup)
+            FinancialEvent.objects.get_or_create(payment=attempt, kind='payment', defaults={'amount_toman': attempt.amount_toman})
             topup.credited_at = timezone.now()
             topup.save(update_fields=['credited_at'])
     except IntegrityError:
         # The same bank receipt cannot fund a second wallet or checkout.
-        PaymentAttempt.objects.filter(pk=attempt_id).exclude(status='verified').update(
+        updated = PaymentAttempt.objects.filter(pk=attempt_id, lease_until=claimed_lease).exclude(status='verified').update(
             status='unknown', checked_at=timezone.now(), lease_until=None)
-        from .models import OperationalAlert
-        OperationalAlert.objects.update_or_create(code='wallet_receipt_conflict',
-            defaults={'severity': 'critical', 'active': True, 'count': 1})
+        if updated:
+            from .models import OperationalAlert
+            OperationalAlert.objects.update_or_create(code='wallet_receipt_conflict',
+                defaults={'severity': 'critical', 'active': True, 'count': 1})
 
 
 @transaction.atomic

@@ -66,13 +66,13 @@ class TrialConversionTests(ManualFixture, TestCase):
             attempt = MessageAttempt.objects.create(owner=user, status=status, trial_environment=environment)
             MessageAttempt.objects.filter(pk=attempt.pk).update(created_at=when)
             return account
-        def sale(account, offset=1, *, linked=True, credited=True, environment='live', refund=0, grant=False, method='gateway', refund_day=None):
+        def sale(account, offset=1, *, linked=True, credited=True, environment='live', refund=0, grant=False, method='gateway', provider='zarinpal', refund_day=None):
             when = start + timedelta(days=offset)
             purchase = CreditPurchase.objects.create(owner=account.user, package=self.package, idempotency_key=uuid.uuid4(),
                 amount_toman=10000, message_count=3, environment=environment, from_measured_text_trial=linked,
                 credited_at=when if credited else None, payment_method='card' if grant else method, wallet_refund_consent=not grant)
             CreditPurchase.objects.filter(pk=purchase.pk).update(created_at=when)
-            payment = PaymentAttempt.objects.create(purchase=purchase, provider='manual' if grant or method == 'card' else 'zarinpal',
+            payment = PaymentAttempt.objects.create(purchase=purchase, provider='manual' if grant or method == 'card' else provider,
                 environment=environment, status='verified' if credited else 'pending', amount_toman=10000)
             if credited:
                 CreditEntry.objects.create(account=account, purchase=purchase, units=3, environment=environment, kind='purchase')
@@ -102,7 +102,7 @@ class TrialConversionTests(ManualFixture, TestCase):
         enroll('earlier', start+timedelta(hours=1))
         sale(earlier)
         # Each additional buyer has exactly one qualifying on-path sale.
-        sale(enroll('partial-refund'), refund=1000)
+        sale(enroll('partial-refund'), refund=1000, provider='zibal')
         sale(enroll('late-refund'), refund=10000, refund_day=8)
         sale(enroll('customer-card'), method='card')
         wallet = enroll('wallet')

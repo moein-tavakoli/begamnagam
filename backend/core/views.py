@@ -521,18 +521,27 @@ def begin_payment(request, order_id):
 
 
 @api(["GET"])
-def payment_return(request):
+def payment_return(request, provider='zarinpal'):
     from .models import PaymentAttempt
     from .tasks import verify_provider_payment
     from django.http import HttpResponseRedirect
-    authority = request.GET.get('Authority', '')
-    if len(authority) > 128:
-        authority = ''
-    # Status/query parameters never prove payment, and no session is trusted here.
-    attempt = PaymentAttempt.objects.filter(provider='zarinpal', environment=settings.PROVIDER_ENVIRONMENT, authority=authority).exclude(authority='').first()
-    if not settings.DEMO_MODE and settings.PROVIDER_ENVIRONMENT != 'live':
-        attempt = None
-    if attempt:
+    if provider == 'zibal':
+        from .providers.zibal import valid_track
+        tracks, order_ids = request.GET.getlist('trackId'), request.GET.getlist('orderId')
+        authority = tracks[0] if len(tracks) == 1 and valid_track(tracks[0]) else ''
+    else:
+        authority = request.GET.get('Authority', '')[:129]
+    # Callback status never proves payment, and no session is trusted here.
+    attempt = None
+    if 0 < len(authority) <= 128 and (settings.DEMO_MODE or settings.PROVIDER_ENVIRONMENT == 'live'):
+        attempts = PaymentAttempt.objects.filter(provider=provider, environment=settings.PROVIDER_ENVIRONMENT,
+                                                 authority=authority)
+        if provider == 'zibal':
+            attempts = attempts.filter(environment='live')
+        attempt = attempts.defer('zibal_merchant').first()
+        if attempt and provider == 'zibal' and order_ids and order_ids != [str(attempt.request_key)]:
+            attempt = None
+    if attempt and (provider != 'zibal' or attempt.status in {'pending', 'unknown'}):
         limited('callback', str(attempt.pk), 10, 60)
         try:
             verify_provider_payment.delay(str(attempt.pk))

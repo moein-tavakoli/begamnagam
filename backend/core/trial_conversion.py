@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.db.models import Count, Exists, F, Min, OuterRef, Q, Subquery
 
 from .models import CreditPurchase, FinancialEvent, MessageAttempt
+from .payment_gateways import GATEWAY_PROVIDERS
 
 
 def trial_report(now, *, since=None, until=None, days=7):
@@ -28,7 +29,7 @@ def trial_report(now, *, since=None, until=None, days=7):
                walletentry__account__user_id=F('owner_id'), walletentry__amount_toman=F('amount_toman'))
     payment = Q(payment__environment='live', payment__status='verified', payment__amount_toman=F('amount_toman'),
                 payment__events__kind='payment', payment__events__amount_toman=F('amount_toman'))
-    customer = Q(payment_method='gateway', payment__provider='zarinpal') | Q(
+    customer = Q(payment_method='gateway', payment__provider__in=GATEWAY_PROVIDERS) | Q(
         payment_method='card', payment__provider='manual', wallet_refund_consent=True)
     # Each purchase has at most one payment, and each payment at most one full refund.
     # A partial refund leaves positive paid value, and a later refund belongs to a later window.

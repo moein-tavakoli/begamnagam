@@ -161,6 +161,6 @@ def monitoring(request):
         'environment': {
             'demo': settings.DEMO_MODE, 'sms': settings.SMS_BACKEND,
             'otp': settings.OTP_BACKEND, 'payment': settings.PAYMENT_BACKEND,
-            'paid_enabled': not settings.DEMO_MODE and settings.PAYMENT_BACKEND == 'zarinpal',
+            'paid_enabled': not settings.DEMO_MODE and settings.PAYMENT_BACKEND in {'zarinpal', 'zibal'},
         },
     }

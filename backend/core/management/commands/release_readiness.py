@@ -54,6 +54,10 @@ def collect(path=None):
     from core.limits import policy, defaults
     limits = policy() if schema_ready else defaults()
     human = human_results(path)
+    merchant = settings.ZARINPAL_MERCHANT_ID
+    if settings.PAYMENT_BACKEND == 'zibal':
+        from core.zibal_settings import saved_settings, settings_data
+        merchant = schema_ready and settings_data(saved_settings())['configured']
     checks = {
         'postgresql': connection.vendor == 'postgresql',
         'migrations_applied': schema_ready,
@@ -62,8 +66,8 @@ def collect(path=None):
         'https_origin': urlparse(settings.APP_BASE_URL).scheme == 'https',
         'secure_cookies': settings.SESSION_COOKIE_SECURE and settings.CSRF_COOKIE_SECURE,
         'provider_network_external': settings.PROVIDER_NETWORK_MODE == 'external',
-        'provider_credentials': all([settings.KAVENEGAR_API_KEY, settings.KAVENEGAR_SENDER, settings.KAVENEGAR_OTP_TEMPLATE, settings.ZARINPAL_MERCHANT_ID]),
-        'provider_adapters_enabled': settings.LIVE_PROVIDERS_ENABLED and settings.SMS_BACKEND == 'kavenegar' and settings.OTP_BACKEND == 'kavenegar' and settings.PAYMENT_BACKEND == 'zarinpal',
+        'provider_credentials': all([settings.KAVENEGAR_API_KEY, settings.KAVENEGAR_SENDER, settings.KAVENEGAR_OTP_TEMPLATE, merchant]),
+        'provider_adapters_enabled': settings.LIVE_PROVIDERS_ENABLED and settings.SMS_BACKEND == 'kavenegar' and settings.OTP_BACKEND == 'kavenegar' and settings.PAYMENT_BACKEND in {'zarinpal', 'zibal'},
         'provider_contract': settings.PROVIDER_CONTRACT_APPROVED,
         'refund_process': settings.REFUND_PROCESS_APPROVED,
         'operations_contact': bool(settings.OPERATIONS_OWNER and settings.SUPPORT_CONTACT),

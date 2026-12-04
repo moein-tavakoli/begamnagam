@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from .models import Order, PaymentAttempt, FinancialEvent, MessageDelivery, Outbox, RecipientState, Refund
+from .payment_gateways import GATEWAY_PROVIDERS
 from .providers import Zarinpal, ProviderDisabled, ProviderRejected, ProviderUnknown
 from .reconciliation import due_reconciliation_ids
 from .services import APIError, PAYMENT_WINDOW, dispatch
@@ -43,7 +44,7 @@ def begin_payment(user, order_id, key):
 def verify_payment(attempt_id):
     if not settings.DEMO_MODE and settings.PROVIDER_ENVIRONMENT != 'live':
         return
-    meta = PaymentAttempt.objects.filter(pk=attempt_id, provider='zarinpal', environment=settings.PROVIDER_ENVIRONMENT).values('order_id', 'purchase_id', 'wallet_topup_id').first()
+    meta = PaymentAttempt.objects.filter(pk=attempt_id, provider__in=GATEWAY_PROVIDERS, environment=settings.PROVIDER_ENVIRONMENT).values('order_id', 'purchase_id', 'wallet_topup_id').first()
     if not meta:
         return
     if meta['wallet_topup_id']:
@@ -106,7 +107,7 @@ def verify_payment(attempt_id):
 
 
 def reconcile_payments():
-    attempts = PaymentAttempt.objects.filter(provider='zarinpal', environment=settings.PROVIDER_ENVIRONMENT,
+    attempts = PaymentAttempt.objects.filter(provider__in=GATEWAY_PROVIDERS, environment=settings.PROVIDER_ENVIRONMENT,
         authority__gt='', status__in=['pending', 'unknown'])
     for attempt_id in due_reconciliation_ids(attempts, now=timezone.now(), cooldown=timedelta(seconds=30)):
         verify_payment(attempt_id)

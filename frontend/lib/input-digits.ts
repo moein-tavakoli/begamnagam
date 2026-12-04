@@ -1,7 +1,7 @@
 const opaqueFields = new Set([
   "id", "username", "password", "password1", "password2", "old_password",
   "new_password1", "new_password2", "csrfmiddlewaretoken", "token", "signature",
-  "authority", "status", "category", "message_tone", "source_mode", "source",
+  "authority", "merchant", "status", "category", "message_tone", "source_mode", "source",
 ]);
 export function opaqueInputField(name: string): boolean {
   return opaqueFields.has(name.toLowerCase()) || /_(id|token|signature|key|hash|digest|cipher|version)$/i.test(name);

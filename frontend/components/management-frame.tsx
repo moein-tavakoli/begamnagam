@@ -9,6 +9,7 @@ import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import Drawer from '@mui/material/Drawer';
 import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
@@ -25,7 +26,7 @@ import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
 import { ManagementIcon } from './management-icons';
 import { version } from '../package.json';
-import { managementBreadcrumbs, managementHref, managementNavigation, type ManagementSession } from '@/lib/management';
+import { managementBreadcrumbs, managementHref, managementNavigationGroups, type ManagementSession } from '@/lib/management';
 import type { ReactNode } from 'react';
 
 const drawerWidth=256;
@@ -34,12 +35,27 @@ export function ManagementBrand() {
 }
 export function ManagementFrame({session,pathname,title,active,supportCount,busy,onSignOut,children}: {session:ManagementSession;pathname:string;title:string;active:string;supportCount:number;busy:boolean;onSignOut:()=>void;children:ReactNode}) {
   const [mobileOpen,setMobileOpen]=useState(false);
+  const groups = managementNavigationGroups(session);
   const nav = <Stack sx={{height:'100%',p:2,gap:2}}>
     <Stack direction="row" sx={{alignItems:'center',justifyContent:'space-between',px:1,pt:1}}><ManagementBrand/><IconButton aria-label="بستن منوی مدیریت" onClick={()=>setMobileOpen(false)} sx={{display:{xs:'inline-flex',md:'none'}}}><CloseRounded/></IconButton></Stack>
-    <Typography variant="overline" color="text.secondary" sx={{px:1}}>مدیریت محصول</Typography>
-    <List component="nav" aria-label="بخش‌های مدیریت" sx={{flex:1,overflowY:'auto',p:0}}>{managementNavigation(session).map(item=><ListItemButton key={item.key} component={Link} href={managementHref(item.key)} selected={active===item.key} aria-current={active===item.key?'page':undefined} onClick={()=>setMobileOpen(false)} sx={{borderRadius:2,mb:.5,py:1}}>
-      <ListItemIcon sx={{minWidth:40}}><Badge color="error" badgeContent={item.key==='support'?supportCount:0} max={99} showZero={false}><ManagementIcon name={item.key}/></Badge></ListItemIcon><ListItemText primary={item.title} slotProps={{primary:{sx:{fontSize:14,fontWeight:active===item.key?700:500}}}}/>
-    </ListItemButton>)}</List>
+    <Box component="nav" aria-label="بخش‌های مدیریت" sx={{flex:1,minHeight:0,overflowY:'auto',overscrollBehaviorY:'contain'}}>
+      {groups.map(group => <Box key={group.key} role="group" aria-label={group.title}
+        sx={{'& + &':{borderTop:1,borderColor:'divider',mt:1.25,pt:1.25}}}>
+        <Typography component="h2" variant="caption" color="text.secondary" sx={{px:1.5,mb:.5,fontWeight:700}}>
+          {group.title}
+        </Typography>
+        <List disablePadding>
+          {group.items.map(item => <ListItem key={item.key} disablePadding>
+            <ListItemButton component={Link} href={managementHref(item.key)} selected={active===item.key}
+              aria-current={active===item.key?'page':undefined} onClick={()=>setMobileOpen(false)}
+              sx={{borderRadius:2,minHeight:44,px:1.5,py:.75,'&.Mui-focusVisible':{outline:'2px solid',outlineColor:'primary.main',outlineOffset:-2}}}>
+              <ListItemIcon sx={{minWidth:36}}><Badge color="error" badgeContent={item.key==='support'?supportCount:0} max={99} showZero={false}><ManagementIcon name={item.key}/></Badge></ListItemIcon>
+              <ListItemText primary={item.title} slotProps={{primary:{sx:{fontSize:14,fontWeight:active===item.key?700:500}}}}/>
+            </ListItemButton>
+          </ListItem>)}
+        </List>
+      </Box>)}
+    </Box>
   </Stack>;
   return <Box dir="rtl" data-management-ui="material" data-update-blocked="true" sx={{display:'flex',minHeight:'100dvh',bgcolor:'background.default',color:'text.primary'}}>
     <Box component="aside" sx={{width:{md:drawerWidth},flexShrink:{md:0}}}>

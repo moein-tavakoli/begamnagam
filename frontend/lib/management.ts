@@ -138,6 +138,30 @@ export function managementNavigation(session: ManagementSession): { key: string;
       ["manage_ai", "ai", "هوش مصنوعی"] ].filter(([permission]) => permissions.includes(permission)).map(([, key, title]) => ({ key, title }))),
   ];
 }
+
+const navigationGroups = [
+  { key: 'operations', title: 'پایش سامانه', links: ['dashboard', 'monitoring', 'alerts'] },
+  { key: 'users', title: 'کاربران و پشتیبانی', links: ['accounts', 'support', 'reports', 'blacklist', 'invitations', 'invitation-sends', 'invitation-deliveries'] },
+  { key: 'messaging', title: 'پیام‌رسانی', links: ['orders', 'deliveries', 'outbox', 'moderation', 'budgets', 'sms-template', 'examples', 'ai'] },
+  { key: 'finance', title: 'مالی و پرداخت', links: ['payments', 'manual-payments', 'refunds', 'credit-purchases', 'packages', 'credit-entries', 'wallet-topups', 'wallet-entries', 'financial-events', 'manual-settings'] },
+  { key: 'system', title: 'مدیریت سامانه', links: ['limits', 'staff', 'audit', 'changelog'] },
+];
+
+export function managementNavigationGroups(session: ManagementSession) {
+  const remaining = new Map(managementNavigation(session).map(item => [item.key, item]));
+  const groups = navigationGroups.map(({ key, title, links }) => ({
+    key,
+    title,
+    items: links.flatMap(link => {
+      const item = remaining.get(link);
+      remaining.delete(link);
+      return item ? [item] : [];
+    }),
+  }));
+  groups.push({ key: 'other', title: 'سایر بخش‌ها', items: [...remaining.values()] });
+  return groups.filter(group => group.items.length > 0);
+}
+
 export function managementLanding(session:ManagementSession):string|null {
   const first=managementNavigation(session)[0];
   return first?managementHref(first.key):null;

@@ -9,6 +9,14 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.10.1 — 2026-12-04 — Grouped management sidebar
+
+- Organize the management sidebar into five activity groups so staff can find
+  related destinations together. Show each group when it contains a permitted link.
+- Checked group order and active links at desktop and 375-pixel mobile widths,
+  keyboard navigation and the desktop support badge, and mobile drawer dismissal.
+  Verified a limited support role with a browser test fixture. This version is local.
+
 ## 3.10.0 — 2026-12-04 — Public Zibal checkout and support reply notices
 
 - Open Zibal checkout to verified accounts in the approved public profile.

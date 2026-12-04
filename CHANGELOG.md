@@ -17,8 +17,12 @@ Historical release reports below contain deployment evidence and limitations.
 - Queue one fixed-text SMS notice per new support reply. Respect recipient
   opt-outs and use provider lookup to reconcile uncertain submissions.
 - Validated with isolated backend and frontend checks and mocked providers.
-  Local version. [Activation](docs/wallet.fa.md#پرداخت-عمومی-زیبال-کنار-ارسال-هدیه)
+  [Activation](docs/wallet.fa.md#پرداخت-عمومی-زیبال-کنار-ارسال-هدیه)
   and [support notifications](docs/support-chat.fa.md).
+- Deployed on 2026-12-04 after PR #18 passed CI. Applied migration 0061
+  to the existing PostgreSQL database and enabled public Zibal checkout.
+  Verified public HTTPS and the live settings without sending a test notice
+  or making a real payment. [Deployment evidence](docs/deployments/ct115-3.10.0.json).
 
 ## 3.9.0 — 2026-12-03 — Add Zibal payments
 

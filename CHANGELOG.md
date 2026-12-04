@@ -15,7 +15,11 @@ Historical release reports below contain deployment evidence and limitations.
   Keep the page, draft and staff dialog open when access is unchanged.
 - Conceal retained private records during access checks and discard them on
   a session or message-visibility change. Verified in desktop and mobile
-  browser fixtures. This version is local.
+  browser fixtures against the deployed version.
+- Deployed on 2026-12-04 with 3.16.0 and 3.16.1 after PR #21 and the `prod`
+  checks passed. Preserved the existing PostgreSQL container and volume and
+  applied one nullable column migration for staff SMS visibility.
+  [Deployment evidence](docs/deployments/ct115-3.16.2.json).
 
 ## 3.16.1 — 2026-12-04 — Reject sexual content in message drafts
 
@@ -23,7 +27,7 @@ Historical release reports below contain deployment evidence and limitations.
   the final delivery check. Make the rule explicit in the generation and
   independent review prompts used by both providers.
 - Verified with PostgreSQL and Redis and mocked model and SMS responses,
-  including a previously sealed message awaiting dispatch. This version is local.
+  including a previously sealed message awaiting dispatch. Released in 3.16.2.
 
 ## 3.16.0 — 2026-12-04 — Remove uncertain SMS rows from management lists
 
@@ -31,7 +35,7 @@ Historical release reports below contain deployment evidence and limitations.
   it under a separate filter while reconciliation continues. Record the action
   separately from delivery state and customer history.
 - Verified with PostgreSQL and Redis, frontend checks and desktop/mobile
-  browser fixtures. This version is local.
+  browser fixtures. Released in 3.16.2.
 
 ## 3.15.1 — 2026-12-04 — Remove public staff entry links
 

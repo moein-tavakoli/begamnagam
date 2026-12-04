@@ -17,7 +17,7 @@ def ensure_open():
         raise APIError('sending_paused', 'ارسال فعلاً متوقف است؛ بعداً دوباره مراجعه کن.', 503)
 
 
-def defer_until_open(event):
+def defer_until_open(event, *, respect_sending_window=True):
     from django.core.cache import cache
     try:
         cache.get("dispatch-availability-probe")
@@ -33,9 +33,8 @@ def defer_until_open(event):
         event.last_error_code = 'dispatch_paused'
         event.save(update_fields=['available_at', 'last_error_code'])
         return True
-    now = timezone.localtime()
     from .limits import next_sending_time
-    next_at = next_sending_time(now)
+    next_at = next_sending_time(timezone.localtime()) if respect_sending_window else None
     if next_at:
         event.available_at = next_at
         event.last_error_code = 'outside_sending_window'

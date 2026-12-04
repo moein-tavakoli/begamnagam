@@ -1061,7 +1061,7 @@ class SupportMessage(models.Model):
 
 
 class SupportReplyNotice(models.Model):
-    """Durable SMS intent for one support reply. Metadata is never message text."""
+    """Durable fixed-text SMS notice for one customer message or staff reply."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     reply = models.OneToOneField(SupportMessage, on_delete=models.PROTECT, related_name='sms_notice')

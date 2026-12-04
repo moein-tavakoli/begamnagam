@@ -9,6 +9,16 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.11.0 — 2026-12-04 — SMS alerts for new support messages
+
+- Queue a fixed-text SMS with an inbox link for each new customer support message
+  when the private encrypted admin number is configured. Retrying the same
+  request reuses the message and its notice. The notice omits customer details.
+- Reuse the existing support SMS queue, provider budget and delivery safeguards.
+  The new admin notice can send outside customer SMS hours. No new migration is needed.
+- Verified the notice workflow with a mocked Kavenegar adapter, checked encrypted
+  configuration and verified the release topology. This version is local.
+
 ## 3.10.1 — 2026-12-04 — Grouped management sidebar
 
 - Organize the management sidebar into five activity groups so staff can find

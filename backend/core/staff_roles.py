@@ -23,6 +23,8 @@ SECTION_CATALOG = (
      'description': 'مشاهدهٔ شمارهٔ کاربران، دعوت‌ها و لیست سیاه؛ تعلیق حساب و تنظیم سقف، اعتبار رایگان و لحن اختصاصی.'},
     {'key': 'content', 'label': 'محتوا',
      'description': 'مشاهدهٔ کاربران و سابقهٔ پیام برای بررسی متن‌های خصوصی و ورودی‌های ردشده، رسیدگی به گزارش‌ها و مدیریت پیام‌های نمونه.'},
+    {'key': 'admin_sms', 'label': 'ارسال پیامک مدیریتی',
+     'description': 'پیش‌نمایش، ثبت در صف و مشاهدهٔ نتیجهٔ پیامک به گروه‌های کاربران.'},
     {'key': 'settings', 'label': 'تنظیمات',
      'description': 'تنظیم محدودیت‌ها، قالب پیامک، هوش مصنوعی، بسته‌ها و کانال کارت‌به‌کارت و مشاهدهٔ سوابق مدیران و تاریخچهٔ تغییرات.'},
 )
@@ -39,6 +41,7 @@ SECTION_PERMISSIONS = {
         'suspend_account', 'manage_account_limits', 'manage_free_sending', 'manage_message_tone'),
     'content': ('view_account', 'view_order', 'view_abusereport', 'view_moderationaudit',
         'triage_report', 'view_private_message_text', 'manage_message_examples'),
+    'admin_sms': ('send_admin_sms',),
     'settings': ('manage_site_limits', 'manage_ai', 'manage_message_packages',
         'manage_manual_payments', 'view_operatoraudit'),
 }

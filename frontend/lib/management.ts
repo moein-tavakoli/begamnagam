@@ -156,8 +156,8 @@ export function managementNavigation(session: ManagementSession): { key: string;
     ...(permissions.includes("support_chat") ? [{ key: "support", title: "پشتیبانی" }] : []),
     ...(permissions.includes("manage_staff") ? [{ key: "staff", title: "کارمندان سامانه" }] : []),
     ...(permissions.includes("view_changelog") ? [{ key: "changelog", title: "تاریخچهٔ تغییرات" }] : []),
-    ...resources.filter(item => item.key !== "accounts" && item.key !== "blacklist" && (!resources.some(resource => resource.key === "accounts") || !["orders", "invitations", "invitation-deliveries", "invitation-sends"].includes(item.key))),
-    ...([ ["manage_site_limits", "limits", "تنظیمات سایت"], ["manage_site_limits", "sms-template", "قالب پیامک"], ["manage_message_packages", "packages", "بسته‌های پیام"],
+    ...resources.filter(item => !["accounts", "blacklist", "send-sms"].includes(item.key) && (!resources.some(resource => resource.key === "accounts") || !["orders", "invitations", "invitation-deliveries", "invitation-sends"].includes(item.key))),
+    ...([ ["send_admin_sms", "send-sms", "ارسال پیام"], ["manage_site_limits", "limits", "تنظیمات سایت"], ["manage_site_limits", "sms-template", "قالب پیامک"], ["manage_message_packages", "packages", "بسته‌های پیام"],
       ["manage_message_examples", "examples", "پیام‌های نمونه"], ["manage_manual_payments", "manual-settings", "کارت و دریافت رسید"],
       ["manage_ai", "ai", "هوش مصنوعی"] ].filter(([permission]) => permissions.includes(permission)).map(([, key, title]) => ({ key, title }))),
   ];
@@ -166,7 +166,7 @@ export function managementNavigation(session: ManagementSession): { key: string;
 const navigationGroups = [
   { key: 'operations', title: 'پایش سامانه', links: ['dashboard', 'monitoring', 'alerts'] },
   { key: 'users', title: 'کاربران و پشتیبانی', links: ['accounts', 'support', 'reports', 'blacklist', 'invitations', 'invitation-sends', 'invitation-deliveries'] },
-  { key: 'messaging', title: 'پیام‌رسانی', links: ['orders', 'deliveries', 'outbox', 'moderation', 'budgets', 'sms-template', 'examples', 'ai'] },
+  { key: 'messaging', title: 'پیام‌رسانی', links: ['send-sms', 'orders', 'deliveries', 'outbox', 'moderation', 'budgets', 'sms-template', 'examples', 'ai'] },
   { key: 'finance', title: 'مالی و پرداخت', links: ['payments', 'manual-payments', 'refunds', 'credit-purchases', 'packages', 'credit-entries', 'wallet-topups', 'wallet-entries', 'financial-events', 'manual-settings'] },
   { key: 'system', title: 'مدیریت سامانه', links: ['limits', 'staff', 'audit', 'changelog'] },
 ];

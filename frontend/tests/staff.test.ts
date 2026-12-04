@@ -37,7 +37,7 @@ test('owner editing and invalid employee submissions fail before transport', () 
   assert.throws(() => staffEmployeePayload({ ...form, role: null }));
   assert.throws(() => staffEmployeePayload({ ...form, password_confirm: 'wrong' }));
 });
-test('roles validate the bounded six-section catalog and trimmed name', () => {
+test('roles validate the bounded section catalog and trimmed name', () => {
   assert.deepEqual(staffRoleErrors('  پشتیبانی  ', ['support']), {});
   assert(staffRoleErrors('  ', ['support']).name);
   assert(staffRoleErrors('ن'.repeat(81), ['support']).name);
@@ -47,5 +47,6 @@ test('roles validate the bounded six-section catalog and trimmed name', () => {
 test('role payloads canonicalize new labels and include revision only for edits', () => {
   assert.deepEqual(staffRolePayload('  نقش ۱۲ ', ['support', 'finance', 'support']), { name: 'نقش 12', sections: ['support', 'finance'] });
   assert.deepEqual(staffRolePayload('مالی', ['finance'], 9), { name: 'مالی', sections: ['finance'], revision: 9 });
+  assert.deepEqual(staffRolePayload('ارسال پیامک', ['admin_sms']), { name: 'ارسال پیامک', sections: ['admin_sms'] });
   assert.throws(() => staffRolePayload('', ['support']));
 });

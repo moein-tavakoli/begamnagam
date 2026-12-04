@@ -70,6 +70,19 @@ test('SMS template route is visible only with the site settings permission', () 
     .some(item => item.key === 'sms-template'), false);
 });
 
+test('staff with the SMS broadcast permission can open its messaging sidebar entry', () => {
+  const session = { authenticated: true, permissions: ['send_admin_sms'] };
+  assert.deepEqual(management.managementRoute('/manage/send-sms'), { resource: 'send-sms' });
+  assert.equal(management.managementLanding(session), '/manage/send-sms');
+  assert.deepEqual(management.managementNavigationGroups(session), [{
+    key: 'messaging', title: 'پیام‌رسانی', items: [{ key: 'send-sms', title: 'ارسال پیام' }],
+  }]);
+  assert.equal(management.managementNavigation({
+    authenticated: true, permissions: ['manage_site_limits'],
+    resources: [{ key: 'send-sms', title: 'ارسال پیام' }],
+  }).some(item => item.key === 'send-sms'), false);
+});
+
 test("users follow overview and user activity leaves the global menu", () => {
   const navigation = management.managementNavigation({ authenticated: true, permissions: ["view_operations"], resources: [
     { key: "orders", title: "پیام‌ها" }, { key: "accounts", title: "حساب‌ها" }, { key: "invitations", title: "دعوت‌ها" }, { key: "alerts", title: "هشدارها" },

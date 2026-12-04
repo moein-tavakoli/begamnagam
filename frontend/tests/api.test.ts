@@ -54,7 +54,7 @@ test('rewrite outages have a specific safe message and never expose upstream det
       error.message.includes('آماده‌سازی متن') && !error.message.includes('private') && error.details === undefined);
 });
 
-for (const path of ['/messages/preview', '/messages/text-trials']) {
+for (const path of ['/messages/preview', '/messages/text-trials', '/manage/sms-broadcasts/preview']) {
   test(`${path} can return a reviewed preview after 38 seconds`, async context => {
     otpSessionBrowser(context);
     context.mock.timers.enable({ apis: ['setTimeout'] });
@@ -71,6 +71,7 @@ for (const path of ['/messages/preview', '/messages/text-trials']) {
 for (const [path, deadline] of [
   ['/messages/preview', 45_000],
   ['/messages/text-trials', 45_000],
+  ['/manage/sms-broadcasts/preview', 45_000],
   ['/manage/ai/test', 25_000],
   ['/messages/text-trials/trial-id/bind', 15_000],
   ['/orders', 15_000],

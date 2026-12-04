@@ -17,7 +17,7 @@ def available(config=None):
     return ai_available(config)
 
 
-def reserve(owner, config=None):
+def reserve(owner, config=None, *, administrative=False):
     """Reserve one rewrite (at most two 256-output-token calls), no refund.
 
     Daily rows survive restarts/cache flushing. Unknown/failed requests retain the
@@ -37,15 +37,21 @@ def reserve(owner, config=None):
     per_user = config.user_daily_limit if local else limits.rewrite_user_limit
     unlimited = not local and limits.rewrite_daily_unlimited
     with transaction.atomic():
-        get_user_model().objects.select_for_update().get(pk=owner.pk)
-        account = Account.objects.get(user=owner)
-        if account.suspended or account.deletion_requested_at or not owner.is_active:
-            raise APIError('account_unavailable', 'بازنویسی با این حساب فعلاً مجاز نیست.', 403)
-        if account.rewrite_daily_limit is not None:
-            per_user = account.rewrite_daily_limit
+        fresh_owner = get_user_model().objects.select_for_update().get(pk=owner.pk)
+        bypass_user_limit = False
+        if administrative:
+            if not (fresh_owner.is_active and fresh_owner.is_staff and fresh_owner.has_perm('core.send_admin_sms')):
+                raise APIError('forbidden', 'مجوز این اقدام را ندارید.', 403)
+        else:
+            account = Account.objects.get(user=owner)
+            if account.suspended or account.deletion_requested_at or not owner.is_active:
+                raise APIError('account_unavailable', 'بازنویسی با این حساب فعلاً مجاز نیست.', 403)
+            if account.rewrite_daily_limit is not None:
+                per_user = account.rewrite_daily_limit
+                bypass_user_limit = per_user == 0
         RewriteBudget.objects.get_or_create(day=day, defaults={'limit_requests': daily})
         budget = RewriteBudget.objects.select_for_update().get(pk=day)
-        if (per_user or account.rewrite_daily_limit is None) and RewriteUsage.objects.filter(owner=owner, budget=budget).count() >= per_user:
+        if not bypass_user_limit and RewriteUsage.objects.filter(owner=owner, budget=budget).count() >= per_user:
             raise APIError('rewrite_daily_limit', 'سقف بازنویسی امروز حساب تکمیل شده است؛ فردا دوباره تلاش کن.', 429)
         daily_limit = daily if local or not limits._state.adding else min(budget.limit_requests, daily)
         if not unlimited and budget.reserved_requests >= daily_limit:

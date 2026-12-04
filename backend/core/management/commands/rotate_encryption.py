@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from core.models import (AbuseReport, Account, Invitation, InvitationSend, KavenegarSettings,
+from core.models import (AbuseReport, Account, AdminSMSBroadcast, Invitation, InvitationSend, KavenegarSettings,
                          ManualPayment, ManualPaymentSettings, MessageAttempt, Order, OTPChallenge, PaymentAttempt,
                          Preview, SupportMessage, ZibalSettings)
 from core.privacy import decrypt, encrypt
@@ -27,6 +27,7 @@ class Command(BaseCommand):
                     (ManualPaymentSettings, 'card_number'), (ManualPayment, 'card_number'),
                     (ManualPayment, 'receipt_reference'), (ManualPayment, 'confirmed_reference'),
                     (SupportMessage, 'text'), (KavenegarSettings, 'api_key'),
+                    (AdminSMSBroadcast, 'message'),
                     (ZibalSettings, 'merchant'),
                 ]:
                     records = model.objects.select_for_update()

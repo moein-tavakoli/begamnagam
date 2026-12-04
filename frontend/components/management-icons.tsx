@@ -31,7 +31,7 @@ const icons = {
   support:SupportAgentOutlined, 'manual-payments':ReceiptLongOutlined,
   'wallet-entries':AccountBalanceWalletOutlined, 'wallet-topups':AddCardOutlined,
   'credit-purchases':Inventory2Outlined, 'credit-entries':CreditScoreOutlined,
-  orders:SmsOutlined, invitations:PeopleOutlined, 'invitation-sends':OutboxOutlined,
+  orders:SmsOutlined, 'send-sms':SmsOutlined, invitations:PeopleOutlined, 'invitation-sends':OutboxOutlined,
   'invitation-deliveries':SmsOutlined, deliveries:SmsOutlined, outbox:OutboxOutlined,
   reports:ReportOutlined, moderation:FactCheckOutlined, payments:PaymentsOutlined,
   refunds:CurrencyExchangeOutlined, 'financial-events':AccountBalanceOutlined,

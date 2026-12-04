@@ -77,19 +77,27 @@ def next_sending_time(now):
     return next_at if next_at > now else next_at + timedelta(days=1)
 
 
-def recipient_next_allowed(state, now, *, sender=None, exclude_order=None, exclude_invitation_send=None):
+def recipient_next_allowed(state, now, *, sender=None, exclude_order=None, exclude_invitation_send=None,
+                           exclude_admin_sms=None):
     from .demo_limits import quota_start, unlimited_demo_sends
-    from .models import InvitationSend, Order
+    from .models import AdminSMSDelivery, InvitationSend, Order
     if unlimited_demo_sends(sender):
         return None
     value = policy()
     deadlines = []
-    if value.recipient_cooldown_hours and state.last_sent_at and state.last_sent_at > quota_start(
-            now, hours=value.recipient_cooldown_hours, recipient_hash=state.phone_hash):
-        deadlines.append(state.last_sent_at + timedelta(hours=value.recipient_cooldown_hours))
+    statuses = ['accepted', 'delivered', 'unknown'] + (['delivered_demo'] if settings.DEMO_MODE else [])
+    admin = AdminSMSDelivery.objects.filter(recipient_hash=state.phone_hash, status__in=[*statuses, 'submitting'],
+        campaign__mode='demo' if settings.DEMO_MODE else 'live').exclude(pk=exclude_admin_sms)
+    if value.recipient_cooldown_hours:
+        start = quota_start(now, hours=value.recipient_cooldown_hours, recipient_hash=state.phone_hash)
+        if state.last_sent_at and state.last_sent_at > start:
+            deadlines.append(state.last_sent_at + timedelta(hours=value.recipient_cooldown_hours))
+        latest_admin = admin.filter(submission_claimed_at__gt=start).order_by(
+            '-submission_claimed_at').values_list('submission_claimed_at', flat=True).first()
+        if latest_admin:
+            deadlines.append(latest_admin + timedelta(hours=value.recipient_cooldown_hours))
     if value.recipient_limit and value.recipient_window_hours:
         window = timedelta(hours=value.recipient_window_hours)
-        statuses = ["accepted", "delivered", "unknown"] + (["delivered_demo"] if settings.DEMO_MODE else [])
         orders = Order.objects.filter(recipient_hash=state.phone_hash, status__in=statuses).exclude(pk=exclude_order)
         times = list(orders.annotate(received_at=Coalesce("delivery__accepted_at", "updated_at")).filter(
             received_at__gt=now-window).values_list("received_at", flat=True))
@@ -97,6 +105,7 @@ def recipient_next_allowed(state, now, *, sender=None, exclude_order=None, exclu
             status__in=statuses).exclude(pk=exclude_invitation_send)
         times += list(invites.annotate(received_at=Coalesce("accepted_at", "submitted_at", "created_at")).filter(
             received_at__gt=now-window).values_list("received_at", flat=True))
+        times += list(admin.filter(submission_claimed_at__gt=now-window).values_list('submission_claimed_at', flat=True))
         if len(times) >= value.recipient_limit:
             deadlines.append(sorted(times)[-value.recipient_limit] + window)
     return max(deadlines) if deadlines else None
@@ -109,7 +118,9 @@ def daily_budget_limit(budget):
 
 def wake_policy_deferrals():
     from django.utils import timezone
-    from .models import InvitationSend, Outbox
+    from .models import AdminSMSDelivery, InvitationSend, Outbox
     reasons = ["outside_sending_window", "recipient_cooldown", "daily_budget_wait"]
     Outbox.objects.filter(state="pending", last_error_code__in=reasons).update(available_at=timezone.now())
     InvitationSend.objects.filter(status="pending", last_error_code__in=reasons).update(available_at=timezone.now())
+    AdminSMSDelivery.objects.filter(status='pending', last_error_code__in=reasons).update(
+        available_at=timezone.now(), publish_after=None)

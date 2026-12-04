@@ -34,10 +34,13 @@ def reserve_cost(operation_key, kind, amount_rial):
         previous = SpendReservation.objects.filter(operation_key=operation_key).first()
         if previous:
             return previous
-        if kind == 'support' and limits.provider_budget_unlimited:
-            support_reserved = SpendReservation.objects.filter(budget=budget, kind='support').aggregate(
+        kind_limit = (settings.ADMIN_SMS_DAILY_BUDGET_RIAL if kind == 'admin_sms' else
+                      settings.SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL if kind == 'support' and limits.provider_budget_unlimited
+                      else None)
+        if kind_limit is not None:
+            kind_reserved = SpendReservation.objects.filter(budget=budget, kind=kind).aggregate(
                 total=Sum('amount_rial', default=0))['total']
-            if support_reserved + amount_rial > settings.SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL:
+            if kind_reserved + amount_rial > kind_limit:
                 raise ProviderDisabled('daily_budget_exhausted')
         limit = daily_budget_limit(budget)
         if not limits.provider_budget_unlimited and budget.reserved_rial + amount_rial > limit:

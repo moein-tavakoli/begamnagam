@@ -109,6 +109,7 @@ const rewriteUnavailable = "آماده‌سازی متن موقتاً در دس�
 const requestTimeoutsMs = new Map([
   ['/messages/preview', 45_000],
   ['/messages/text-trials', 45_000],
+  ['/manage/sms-broadcasts/preview', 45_000],
   ['/manage/ai/test', 25_000],
   ['/manage/payments/review', 40_000],
   ['/manage/deliveries/recheck', 20_000],

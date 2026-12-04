@@ -1,6 +1,7 @@
 import { latinInputDigits } from './input-digits.ts';
 
-export type StaffSectionKey = 'support' | 'finance' | 'operations' | 'users' | 'content' | 'settings';
+const sectionKeys = ['support', 'finance', 'operations', 'users', 'content', 'admin_sms', 'settings'] as const;
+export type StaffSectionKey = typeof sectionKeys[number];
 export type StaffSection = { key: StaffSectionKey; label: string; description: string };
 export type StaffRoleOption = { id: number; name: string };
 export type StaffRole = StaffRoleOption & { sections: StaffSectionKey[]; revision: number; member_count: number };
@@ -8,7 +9,6 @@ export type StaffEmployee = { id: number; username: string; display_name: string
 export type StaffPage<T> = { rows: T[]; total: number; page: number; page_size: number };
 export type StaffEmployeeForm = { username: string; display_name: string; role: StaffRoleOption | null; password: string; password_confirm: string; is_active: boolean };
 export type StaffEmployeeErrors = Partial<Record<keyof StaffEmployeeForm, string>>;
-const sectionKeys: StaffSectionKey[] = ['support', 'finance', 'operations', 'users', 'content', 'settings'];
 export function staffListPath(resource: 'employees' | 'roles', page: number, pageSize: number, query = ''): string {
   const params = new URLSearchParams({
     page: String(Number.isInteger(page) && page >= 0 ? page + 1 : 1),

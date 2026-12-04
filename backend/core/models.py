@@ -1107,6 +1107,54 @@ class SupportReplyNotice(models.Model):
         ]
 
 
+class AdminSMSBroadcast(models.Model):
+    """A confirmed audience and reviewed, encrypted administrative SMS."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    group = models.CharField(max_length=20)
+    mode = models.CharField(max_length=4)
+    message = EncryptedTextField()
+    message_digest = models.CharField(max_length=64)
+    recipient_count = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        default_permissions = ()
+        permissions = [('send_admin_sms', 'Review and send administrative SMS to product accounts')]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(group__in=['all', 'no_successful_send', 'no_send_request']),
+                                    name='admin_sms_known_group'),
+            models.CheckConstraint(condition=models.Q(mode__in=['demo', 'live']), name='admin_sms_known_mode'),
+        ]
+
+
+class AdminSMSDelivery(models.Model):
+    campaign = models.ForeignKey(AdminSMSBroadcast, related_name='deliveries', on_delete=models.CASCADE)
+    recipient = models.ForeignKey(Account, null=True, on_delete=models.SET_NULL)
+    recipient_hash = models.CharField(max_length=64, db_index=True)
+    local_id = models.BigIntegerField(default=invitation_local_id, unique=True, editable=False)
+    status = models.CharField(max_length=16, default='pending')
+    available_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    publish_after = models.DateTimeField(null=True)
+    submission_claimed_at = models.DateTimeField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    checked_at = models.DateTimeField(null=True)
+    provider_reference = models.CharField(max_length=64, blank=True)
+    last_error_code = models.CharField(max_length=40, blank=True)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=['campaign', 'recipient_hash'], name='one_admin_sms_per_phone'),
+            models.CheckConstraint(condition=models.Q(status__in=[
+                'pending', 'submitting', 'accepted', 'delivered', 'delivered_demo', 'failed', 'unknown', 'suppressed',
+            ]), name='admin_sms_delivery_known_status'),
+        ]
+        indexes = [models.Index(fields=['status', 'available_at'], name='admin_sms_pending_idx')]
+
+
 class MessageAttempt(models.Model):
     """Private preview history; raw input is never dispatchable message content."""
     trial_environment = models.CharField(max_length=8, blank=True, default='', db_default='', editable=False)

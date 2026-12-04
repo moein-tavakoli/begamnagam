@@ -42,11 +42,12 @@ class StaffRolesTests(TestCase):
             'display_name': employee['display_name'], 'role_id': employee['role']['id'] if employee['role'] else None,
             'is_active': employee['is_active'], 'revision': employee['revision'], **changes})
 
-    def test_catalog_is_private_owner_only_and_has_six_explained_sections(self):
+    def test_catalog_is_private_owner_only_and_includes_independent_admin_sms_section(self):
         response = self.client.get(self.base + 'catalog')
         self.assertEqual(response.status_code, 200)
         sections = response.json()['sections']
-        self.assertEqual([s['key'] for s in sections], ['support', 'finance', 'operations', 'users', 'content', 'settings'])
+        self.assertEqual([s['key'] for s in sections], ['support', 'finance', 'operations', 'users',
+                         'content', 'admin_sms', 'settings'])
         self.assertTrue(all(s['label'] and s['description'] for s in sections))
         self.assertEqual(response['Cache-Control'], 'no-store')
         for actor, status in ((None, 401), (self.legacy, 403)):

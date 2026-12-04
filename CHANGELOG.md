@@ -9,6 +9,18 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.18.0 — 2026-12-04 — Administrative SMS to customer groups
+
+- Give authorized staff editable SMS defaults for eligible customers, customers without
+  a successful send, and customers without a registered send request.
+- Show a confirmed message and audience before queueing. Apply opt-outs, shared
+  recipient limits and a separate live budget. Report delivery totals and recover
+  repeat confirmations without creating a second campaign.
+- Keep live administrative SMS behind an explicit provider setting and bounded budget.
+  [Management workflow and API](docs/admin-sms.fa.md)
+- Verified with PostgreSQL and Redis, frontend tests, TypeScript, and isolated
+  desktop and mobile browser checks.
+
 ## 3.17.0 — 2026-12-04 — Measure first sends and package purchases
 
 - Measure visible forms, draft entry, preparation, validation errors and send clicks.

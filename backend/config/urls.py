@@ -16,6 +16,7 @@ from core import manual_payment_views, support_views, provider_balances
 from core import personal_share
 from core import identity_consent, identity_settings
 from core import conversion_experiments, product_funnel, text_trials
+from core import admin_broadcasts
 
 handler404 = "core.views.not_found"
 handler500 = "core.views.server_error"
@@ -34,6 +35,8 @@ urlpatterns = [
     path('api/v1/manage/message-examples/<str:kind>/<int:record_id>', example_views.save),
     path('api/v1/manage/message-examples/<str:kind>/<int:record_id>/delete', example_views.delete),
     path('api/v1/manage/sms-template', sms_template_settings.configuration),
+    path('api/v1/manage/sms-broadcasts', admin_broadcasts.broadcasts),
+    path('api/v1/manage/sms-broadcasts/preview', admin_broadcasts.preview),
     path('api/v1/manage/sms-template/preview', sms_template_settings.preview),
     path('api/v1/manage/sms-template/kavenegar-key', kavenegar_settings.configuration),
     path('api/v1/manage/zibal-settings', zibal_settings.configuration),

@@ -94,6 +94,8 @@ def reconcile_outbox():
         reward_registration(invitation_id)
     from .support_notification import publish_due
     publish_due()
+    from .admin_sms_delivery import publish_due as publish_admin_sms
+    publish_admin_sms()
 
 
 @shared_task(ignore_result=True)
@@ -161,6 +163,8 @@ def reconcile_providers():
         reconcile(send_id)
     from .support_notification import reconcile_due
     reconcile_due()
+    from .admin_sms_delivery import reconcile_due as reconcile_admin_sms
+    reconcile_admin_sms()
 
 
 @shared_task(ignore_result=True)
@@ -179,3 +183,9 @@ def deliver_invitation(send_id):
 def deliver_support_reply(notice_id):
     from .support_notification import submit
     submit(notice_id)
+
+
+@shared_task(ignore_result=True)
+def deliver_admin_sms(delivery_id):
+    from .admin_sms_delivery import submit
+    submit(delivery_id)

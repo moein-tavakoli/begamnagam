@@ -6,13 +6,17 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .models import Account, RecipientState, SafetyControl, SpendReservation, SupportConversation
+from .privacy import encrypt
 from .providers import ProviderUnknown
 from .providers.kavenegar import SMSResult
 from .test_support import SupportFixture
 
 
+ADMIN_PHONE_CIPHER = encrypt('۰۹۰۰۰۰۰۰۰۲۵')
+
+
 @override_settings(
-    SUPPORT_REPLY_SMS_ENABLED=True, DEMO_MODE=False, SMS_BACKEND='kavenegar',
+    SUPPORT_REPLY_SMS_ENABLED=True, SUPPORT_ADMIN_SMS_PHONE_CIPHER='', DEMO_MODE=False, SMS_BACKEND='kavenegar',
     PROVIDER_NETWORK_MODE='external', PROVIDER_ENVIRONMENT='live', LIVE_PROVIDERS_ENABLED=True,
     SMS_RECIPIENT_POLICY='all', APP_BASE_URL='https://begamnagam.ir',
     PROVIDER_DAILY_BUDGET_RIAL=15000, SMS_MAX_COST_RIAL=700, SENDING_WINDOW_ENABLED=False,
@@ -170,3 +174,88 @@ class SupportNotificationTests(SupportFixture, TestCase):
         with patch('core.tasks.deliver_support_reply.delay') as send:
             reconcile_outbox()
         send.assert_called_once_with(str(SupportReplyNotice.objects.get(reply_id=reply['message']['id']).pk))
+
+    @override_settings(SUPPORT_ADMIN_SMS_PHONE_CIPHER=ADMIN_PHONE_CIPHER)
+    def test_customer_messages_queue_one_notice_each_only_after_commit(self):
+        from .models import SupportReplyNotice
+        from .privacy import digest
+
+        with patch('core.tasks.deliver_support_reply.delay') as publish:
+            with self.captureOnCommitCallbacks(execute=True):
+                key = str(uuid.uuid4())
+                first = self.post('/support/messages', {'text': 'متن خصوصی کاربر'}, HTTP_IDEMPOTENCY_KEY=key)
+                repeat = self.post('/support/messages', {'text': 'متن خصوصی کاربر'}, HTTP_IDEMPOTENCY_KEY=key)
+                second = self.post('/support/messages', {'text': 'پیام تازهٔ دیگری'},
+                                   HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+                rejected = self.post('/support/messages', {'text': ''}, HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+                publish.assert_not_called()
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(repeat.status_code, 200, repeat.content)
+        self.assertEqual(second.status_code, 200, second.content)
+        self.assertEqual(rejected.status_code, 422, rejected.content)
+        self.assertEqual(first.json()['message']['id'], repeat.json()['message']['id'])
+        notices = SupportReplyNotice.objects.filter(reply__role='customer')
+        self.assertEqual({str(notice.reply_id) for notice in notices},
+                         {first.json()['message']['id'], second.json()['message']['id']})
+        self.assertEqual({notice.recipient_hash for notice in notices}, {digest('09000000025')})
+        self.assertCountEqual([entry.args for entry in publish.call_args_list], [(str(notice.pk),) for notice in notices])
+
+    @override_settings(SUPPORT_ADMIN_SMS_PHONE_CIPHER=ADMIN_PHONE_CIPHER, SUPPORT_REPLY_SMS_ENABLED=False)
+    def test_admin_notice_is_published_and_sent_once_even_after_customer_sending_hours(self):
+        from .models import SupportReplyNotice
+        from .support_notification import publish_due, submit
+
+        message = self.send(text='متن خصوصی شامل نام کاربر')
+        notice = SupportReplyNotice.objects.get(reply_id=message['message']['id'])
+        self.reply(SupportConversation.objects.get(pk=self.thread.pk))
+        with patch('core.tasks.deliver_support_reply.delay') as publish:
+            publish_due()
+        publish.assert_called_once_with(str(notice.pk))
+        with patch('core.limits.next_sending_time', return_value=timezone.now() + timedelta(hours=5)) as window:
+            with patch('core.support_notification.Kavenegar.submit', return_value=SMSResult('accepted', '2345', 500)) as send:
+                submit(notice.pk)
+                submit(notice.pk)
+        window.assert_not_called()
+        send.assert_called_once_with(phone='09000000025', local_id=notice.local_id,
+                                    text='کاربری درخواست پشتیبانی دارد.\nhttps://begamnagam.ir/manage/support')
+        self.assertEqual(SpendReservation.objects.get(kind='support').actual_rial, 500)
+        notice.refresh_from_db()
+        self.assertEqual(notice.status, 'accepted')
+        self.assertEqual(Account.objects.get(user=self.user).free_sends_remaining, 3)
+
+    @override_settings(SUPPORT_ADMIN_SMS_PHONE_CIPHER=ADMIN_PHONE_CIPHER)
+    def test_changed_admin_number_does_not_redirect_a_queued_notice(self):
+        from .models import SupportReplyNotice
+        from .support_notification import submit
+
+        message = self.send()
+        notice = SupportReplyNotice.objects.get(reply_id=message['message']['id'])
+        with override_settings(SUPPORT_ADMIN_SMS_PHONE_CIPHER=encrypt('09000000026')):
+            with patch('core.support_notification.Kavenegar.submit') as send:
+                submit(notice.pk)
+        send.assert_not_called()
+        notice.refresh_from_db()
+        self.assertEqual(notice.status, 'suppressed')
+        self.assertEqual(notice.last_error_code, 'recipient_unavailable')
+        self.assertFalse(SpendReservation.objects.exists())
+
+    @override_settings(SUPPORT_ADMIN_SMS_PHONE_CIPHER=ADMIN_PHONE_CIPHER)
+    def test_admin_notices_respect_global_pause_and_recipient_opt_out(self):
+        from .models import SupportReplyNotice
+        from .support_notification import submit
+
+        message = self.send()
+        notice = SupportReplyNotice.objects.get(reply_id=message['message']['id'])
+        SafetyControl.objects.filter(pk=1).update(halted=True)
+        with patch('core.support_notification.Kavenegar.submit') as send:
+            submit(notice.pk)
+            notice.refresh_from_db()
+            self.assertEqual((notice.status, notice.last_error_code), ('pending', 'dispatch_paused'))
+            SafetyControl.objects.filter(pk=1).update(halted=False)
+            SupportReplyNotice.objects.filter(pk=notice.pk).update(available_at=timezone.now())
+            RecipientState.objects.update_or_create(phone_hash=notice.recipient_hash, defaults={'blocked': True})
+            submit(notice.pk)
+        send.assert_not_called()
+        notice.refresh_from_db()
+        self.assertEqual((notice.status, notice.last_error_code), ('suppressed', 'recipient_unavailable'))
+        self.assertFalse(SpendReservation.objects.exists())

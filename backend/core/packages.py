@@ -82,6 +82,8 @@ def purchase_data(purchase, *, session_key=None):
         'environment': purchase.environment, 'payment_method': purchase.payment_method,
         'status': 'credited' if purchase.credited_at else 'wallet_returned' if returned else attempt.status if attempt else 'created',
         'created_at': purchase.created_at.isoformat(),
+        'credited_at': purchase.credited_at.isoformat() if purchase.credited_at else None,
+        'payment_reference': attempt.provider_reference if attempt and attempt.status == 'verified' else None,
         'redirect_url': attempt.redirect_url if attempt and attempt.status == 'pending' else None}
     from .manual_payments import channels
     result['receipt_channels'] = channels()

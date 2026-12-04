@@ -9,6 +9,61 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.14.1 — 2026-12-04 — Orange home action in dark mode
+
+- Use the same orange as checkout for the home page's send-SMS action in dark mode.
+- Verified theme switching, contrast and keyboard entry to the composer on desktop
+  and mobile. This version is local.
+
+## 3.14.0 — 2026-12-04 — Staff SMS delivery rechecks
+
+- Let authorized staff look up an uncertain SMS from the delivery and queue
+  lists. Show the provider identifiers and apply a confirmed result to the
+  original order without sending another message.
+- Allow an explicit recheck from the archive and keep inconclusive cases
+  archived. Log the operator's action.
+- Verified with PostgreSQL and Redis, frontend checks and isolated browser
+  fixtures at desktop and mobile widths. This version is local.
+
+## 3.13.0 — 2026-12-04 — Staff payment reconciliation
+
+- Add gateway rechecks and review notes to pending and unknown payment rows.
+- Let staff with financial approval and payment-view permission reconcile a
+  package or wallet payment after matching the amount and bank reference with
+  the gateway. Keep the financial records and operator audit in one transaction.
+- Verified with PostgreSQL and Redis, frontend checks and an isolated browser
+  fixture on desktop and mobile. This version is local.
+
+## 3.12.0 — 2026-12-04 — Payment receipts and streamlined checkout
+
+- Normalize numeric bank references that Zibal returns as strings. Final settlement
+  still requires the matched amount, order and verified status before credit is posted.
+- Return gateway payments to a private receipt with confirmed, unsuccessful and
+  pending states. The receipt includes the bank reference after verification.
+- Show active packages directly on pricing and move the selected package to a single
+  checkout panel. Keep the orange payment action available before consent and make
+  missing consent visible and accessible when the user presses it.
+- Verified with PostgreSQL and Redis tests, frontend checks and a mocked gateway
+  return on mobile and desktop. The code release is local.
+
+## 3.11.0 — 2026-12-04 — SMS alerts for new support messages
+
+- Queue a fixed-text SMS with an inbox link for each new customer support message
+  when the private encrypted admin number is configured. Retrying the same
+  request reuses the message and its notice. The notice omits customer details.
+- Reuse the existing support SMS queue, provider budget and delivery safeguards.
+  The new admin notice can send outside customer SMS hours. No new migration is needed.
+- Verified the notice workflow with a mocked Kavenegar adapter, checked encrypted
+  configuration and verified the release topology. This version is local.
+
+## 3.10.1 — 2026-12-04 — Grouped management sidebar
+
+- Organize the management sidebar into five activity groups so staff can find
+  related destinations together. Show each group when it contains a permitted link.
+- Checked group order and active links at desktop and 375-pixel mobile widths,
+  keyboard navigation and the desktop support badge, and mobile drawer dismissal.
+  Verified a limited support role with a browser test fixture. This version is local.
+
 ## 3.10.0 — 2026-12-04 — Public Zibal checkout and support reply notices
 
 - Open Zibal checkout to verified accounts in the approved public profile.
@@ -17,8 +72,12 @@ Historical release reports below contain deployment evidence and limitations.
 - Queue one fixed-text SMS notice per new support reply. Respect recipient
   opt-outs and use provider lookup to reconcile uncertain submissions.
 - Validated with isolated backend and frontend checks and mocked providers.
-  Local version. [Activation](docs/wallet.fa.md#پرداخت-عمومی-زیبال-کنار-ارسال-هدیه)
+  [Activation](docs/wallet.fa.md#پرداخت-عمومی-زیبال-کنار-ارسال-هدیه)
   and [support notifications](docs/support-chat.fa.md).
+- Deployed on 2026-12-04 after PR #18 passed CI. Applied migration 0061
+  to the existing PostgreSQL database and enabled public Zibal checkout.
+  Verified public HTTPS and the live settings without sending a test notice
+  or making a real payment. [Deployment evidence](docs/deployments/ct115-3.10.0.json).
 
 ## 3.9.0 — 2026-12-03 — Add Zibal payments
 

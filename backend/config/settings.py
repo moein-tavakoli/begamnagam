@@ -4,9 +4,10 @@ import os
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from config.origins import local_otp_origin_allowed, web_otp_sms_host
 from config.database import connection_options
+from core.privacy import decrypt, normalize_phone
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -203,6 +204,7 @@ PROVIDER_NETWORK_MODE = os.getenv('PROVIDER_NETWORK_MODE', 'disabled')
 LIVE_PROVIDERS_ENABLED = flag('LIVE_PROVIDERS_ENABLED')
 SUPPORT_REPLY_SMS_ENABLED = flag('SUPPORT_REPLY_SMS_ENABLED')
 SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL = int(os.getenv('SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL', '0'))
+SUPPORT_ADMIN_SMS_PHONE_CIPHER = os.getenv('SUPPORT_ADMIN_SMS_PHONE_CIPHER', '').strip()
 PROVIDER_TIMEOUT_SECONDS = float(os.getenv('PROVIDER_TIMEOUT_SECONDS', '8'))
 KAVENEGAR_BASE_URL = os.getenv('KAVENEGAR_BASE_URL', 'https://api.kavenegar.com')
 KAVENEGAR_API_KEY = os.getenv('KAVENEGAR_API_KEY', '')
@@ -242,8 +244,9 @@ if ZIBAL_PUBLIC_WITH_GIFTS and (
         or not LIVE_PROVIDERS_ENABLED or PROVIDER_ENVIRONMENT != 'live'
         or SMS_BACKEND != 'kavenegar' or OTP_BACKEND != 'kavenegar' or SMS_RECIPIENT_POLICY != 'all'):
     raise ImproperlyConfigured('Public Zibal requires the approved live SMS and payment profile')
-if SUPPORT_REPLY_SMS_ENABLED and PROVIDER_DAILY_BUDGET_UNLIMITED and not 0 < SMS_MAX_COST_RIAL <= SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL:
-    raise ImproperlyConfigured('Support reply notices require a separate SMS budget with unlimited gift sending')
+if ((SUPPORT_REPLY_SMS_ENABLED or SUPPORT_ADMIN_SMS_PHONE_CIPHER) and PROVIDER_DAILY_BUDGET_UNLIMITED
+        and not 0 < SMS_MAX_COST_RIAL <= SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL):
+    raise ImproperlyConfigured('Support notices require a separate SMS budget with unlimited gift sending')
 if PROVIDER_DAILY_BUDGET_UNLIMITED and (
         DEMO_MODE or DEBUG or PROVIDER_NETWORK_MODE != 'external' or not LIVE_PROVIDERS_ENABLED
         or PROVIDER_ENVIRONMENT != 'live' or SMS_BACKEND != 'kavenegar' or OTP_BACKEND != 'kavenegar'
@@ -285,6 +288,11 @@ if PROVIDER_NETWORK_MODE == 'external':
         raise ImproperlyConfigured('External providers require positive bounded cost configuration')
 
 PHONE_ENCRYPTION_FALLBACK_KEYS = list(filter(None, os.getenv('PHONE_ENCRYPTION_FALLBACK_KEYS', '').split(',')))
+if SUPPORT_ADMIN_SMS_PHONE_CIPHER:
+    try:
+        normalize_phone(decrypt(SUPPORT_ADMIN_SMS_PHONE_CIPHER, keys=[PHONE_ENCRYPTION_KEY, *PHONE_ENCRYPTION_FALLBACK_KEYS]))
+    except (InvalidToken, ValueError):
+        raise ImproperlyConfigured('SUPPORT_ADMIN_SMS_PHONE_CIPHER must encrypt a valid Iranian mobile number') from None
 SENDING_WINDOW_ENABLED = flag('SENDING_WINDOW_ENABLED', not DEMO_MODE)
 SENDING_START_HOUR = int(os.getenv('SENDING_START_HOUR', '9'))
 SENDING_END_HOUR = int(os.getenv('SENDING_END_HOUR', '21'))

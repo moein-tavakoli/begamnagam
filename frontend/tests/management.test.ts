@@ -13,6 +13,24 @@ test("management row actions respect individual capabilities and current record 
   assert.deepEqual(managementActions("alerts", { record_id: "a1", acknowledged_by_id: 1 }, ["view_operations"]), []);
 });
 
+test('payment actions use row capabilities and require financial approval permission', () => {
+  const row: ManagementRow = { record_id: 'p1', gateway_review: { amount_toman: 10000,
+    authority: '98765', provider: 'zibal', can_recheck: true, can_approve: true } };
+  assert.deepEqual(managementActions('payments', row, []).map(action => action.name), []);
+  assert.deepEqual(managementActions('payments', row, ['approve_manual_payments']).map(action => action.name),
+    ['recheck_gateway_payment', 'review_gateway_payment', 'approve_gateway_payment']);
+  assert.deepEqual(managementActions('payments', { ...row, gateway_review: undefined }, ['approve_manual_payments']), []);
+});
+
+test('unknown SMS actions query the same message and preserve the archive option', () => {
+  const row: ManagementRow = { record_id: 'sms1', can_recheck_delivery: true, can_archive: true };
+  assert.deepEqual(managementActions('deliveries', row, []), []);
+  const delivery = managementActions('deliveries', row, ['operate_safety']);
+  assert.deepEqual(delivery.map(action => [action.name, action.deliverySource]), [['recheck_sms_delivery', 'deliveries']]);
+  assert.deepEqual(managementActions('outbox', row, ['operate_safety']).map(action => action.name),
+    ['recheck_sms_delivery', 'archive_unknown_outbox']);
+});
+
 test("report viewing and triage stay separate and no order replay action is exposed", () => {
   const report: ManagementRow = { record_id: "case1", status: "open" };
   assert.deepEqual(managementActions("reports", report, []).map(action => action.name), ["review"]);
@@ -49,6 +67,37 @@ test("users follow overview and user activity leaves the global menu", () => {
   assert.deepEqual(navigation.slice(0, 2), [{ key: "dashboard", title: "نمای کلی" }, { key: "accounts", title: "کاربران" }]);
   assert.ok(!navigation.some(item => ["orders", "invitations"].includes(item.key)));
   assert.equal(management.managementUserHref("17", "invitations"), "/manage/users/17?section=invitations");
+});
+
+test("the management sidebar keeps related destinations together for an owner", () => {
+  const permissions = ["view_operations", "support_chat", "manage_staff", "view_changelog", "manage_site_limits",
+    "manage_message_packages", "manage_message_examples", "manage_manual_payments", "manage_ai"];
+  const resources = ["manual-payments", "wallet-entries", "wallet-topups", "credit-purchases", "credit-entries",
+    "accounts", "blacklist", "orders", "invitations", "invitation-sends", "deliveries", "outbox", "reports",
+    "moderation", "payments", "refunds", "financial-events", "budgets", "alerts", "audit"]
+    .map(key => ({ key, title: key }));
+  const groups = management.managementNavigationGroups({ authenticated: true, permissions, resources });
+  assert.deepEqual(groups.map(group => [group.key, group.items.map(item => item.key)]), [
+    ["operations", ["dashboard", "monitoring", "alerts"]],
+    ["users", ["accounts", "support", "reports", "blacklist"]],
+    ["messaging", ["deliveries", "outbox", "moderation", "budgets", "sms-template", "examples", "ai"]],
+    ["finance", ["payments", "manual-payments", "refunds", "credit-purchases", "packages", "credit-entries",
+      "wallet-topups", "wallet-entries", "financial-events", "manual-settings"]],
+    ["system", ["limits", "staff", "audit", "changelog"]],
+  ]);
+});
+
+test("the sidebar omits empty categories and keeps all destinations allowed by a limited role", () => {
+  const resources = [{ key: "orders", title: "پیام‌ها و سفارش‌ها" }, { key: "invitations", title: "دعوت‌ها" },
+    { key: "future-resource", title: "بخش تازه" }];
+  const permissions = ["support_chat"];
+  const groups = management.managementNavigationGroups({ authenticated: true, permissions, resources });
+  assert.deepEqual(groups.map(group => [group.key, group.items]), [
+    ["users", [{ key: "support", title: "پشتیبانی" }, resources[1]]],
+    ["messaging", [resources[0]]],
+    ["other", [resources[2]]],
+  ]);
+  assert.deepEqual(management.managementNavigationGroups({ authenticated: false, permissions, resources }), []);
 });
 
 test("management audit reasons are fixed and specific to the selected action", () => {

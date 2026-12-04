@@ -183,7 +183,7 @@ class PurchaseResumeTests(ManualFixture, TestCase):
             self.assertIsNone(purchase['resume_preview_id'])
             with patch('core.tasks.verify_provider_payment.delay'):
                 callback = Client().get('/api/v1/payments/return/zarinpal', {'Authority': authority, 'Status': 'OK'})
-            self.assertTrue(callback['Location'].endswith('/credits?purchase=' + purchase['id']))
+            self.assertTrue(callback['Location'].endswith('/payments/receipt?purchase=' + purchase['id']))
             self.assertNotIn(preview['preview_id'], callback['Location'])
             self.assertIsNone(self.detail(purchase)['resume_preview_id'])
             with patch('core.providers.zarinpal.Zarinpal.verify', return_value=VerifiedPayment('fixture-reference')):

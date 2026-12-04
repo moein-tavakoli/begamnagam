@@ -12,6 +12,15 @@
   padding-inline: 16px;
 }
 
+:global(html[data-theme="dark"]) .sendButton {
+  background: var(--action-orange);
+  color: var(--accent-ink);
+}
+
+:global(html[data-theme="dark"]) .sendButton:hover:not(:disabled) {
+  background: var(--action-orange-hover);
+}
+
 .audiences {
   margin-block-start: 14px;
 }

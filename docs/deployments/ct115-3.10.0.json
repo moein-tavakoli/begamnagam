@@ -1,0 +1,144 @@
+{
+  "version": "3.10.0",
+  "source_commit": "0660186cff913e3f2e5ddf25fa2e5b4d3512a295",
+  "deployed": true,
+  "verified_at_utc": "2026-12-04T08:41:58.357640+00:00",
+  "backend_image": "sha256:1c63e33b097397331d440fc8ae0964a2c47381b9b53982ff277d2d50e376a2ab",
+  "frontend_image": "sha256:40e0e3565cd984f55b572e7cc35877737de1d7bf39c9c5d76f1f708692c69f7f",
+  "asset_bridge_image": "sha256:1ef97501c8f1f33bc2fb4404cfbe45378caa6187404fa9ec3a266a1182a51db6",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.10.0",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend2": {
+      "version": "3.10.0",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend3": {
+      "version": "3.10.0",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend4": {
+      "version": "3.10.0",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend5": {
+      "version": "3.10.0",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend6": {
+      "version": "3.10.0",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    }
+  },
+  "scoped_postgresql_tests": 81,
+  "frontend_tests": 146,
+  "migrations_applied": [
+    "core.0061_support_reply_notice"
+  ],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "encrypted_backup_restore_verified": true,
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "direct_url": "http://192.168.1.123/manage/monitoring/tv",
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "frame_ancestors": [
+      "http://tv.ir",
+      "http://192.168.1.117:8080"
+    ],
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "live_gift_settings_preserved": true,
+  "https": {
+    "version": "3.10.0",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": false,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "promotion": {
+    "pr": "https://github.com/moein-tavakoli/begamnagam/pull/18",
+    "pr_head": "9f1e200fccbf6988aaf3ef50e455a3596207d951",
+    "merge_commit": "f60de945fd813531fe82280bd7a714a4afc9f04f",
+    "ci": {
+      "backend": "PASS",
+      "frontend": "PASS",
+      "compose": "PASS"
+    },
+    "pr_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47298470908",
+    "prod_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47299052924"
+  },
+  "post_activation_public_https": {
+    "version": "3.10.0",
+    "health": "ok",
+    "payment_backend": "zibal",
+    "otp_is_real": true,
+    "checkout_enabled": true,
+    "management_status": 200,
+    "anonymous_zibal_settings_status": 401,
+    "unmatched_zibal_callback_status": 302,
+    "hostname": "begamnagam.ir",
+    "checked_from": [
+      "client",
+      "CT115"
+    ]
+  },
+  "activated_settings": {
+    "payment_backend": "zibal",
+    "wallet_enabled": true,
+    "gateway_enabled": true,
+    "public_checkout": true,
+    "support_sms_enabled": true,
+    "application_daily_payment_cap": null,
+    "checkout_pilot_allowlist": false,
+    "support_sms_daily_budget_toman": 10000
+  },
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "imported_local_database": false,
+    "source": "existing CT115 database",
+    "additive_migration": "core.0061_support_reply_notice"
+  }
+}

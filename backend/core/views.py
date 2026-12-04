@@ -542,12 +542,19 @@ def payment_return(request, provider='zarinpal'):
         if attempt and provider == 'zibal' and order_ids and order_ids != [str(attempt.request_key)]:
             attempt = None
     if attempt and (provider != 'zibal' or attempt.status in {'pending', 'unknown'}):
-        limited('callback', str(attempt.pk), 10, 60)
         try:
+            limited('callback', str(attempt.pk), 10, 60)
             verify_provider_payment.delay(str(attempt.pk))
         except Exception:
             pass  # Independent reconciler will verify the durable attempt.
-    target = '/wallet?topup=' + str(attempt.wallet_topup_id) if attempt and attempt.wallet_topup_id else '/credits?purchase=' + str(attempt.purchase_id) if attempt and attempt.purchase_id else '/history?payment_return=1'
+    target = '/payments/receipt'
+    if attempt:
+        if attempt.wallet_topup_id:
+            target += f'?topup={attempt.wallet_topup_id}'
+        elif attempt.purchase_id:
+            target += f'?purchase={attempt.purchase_id}'
+        elif attempt.order_id:
+            target += f'?order={attempt.order_id}'
     return HttpResponseRedirect(settings.APP_BASE_URL + target)
 
 

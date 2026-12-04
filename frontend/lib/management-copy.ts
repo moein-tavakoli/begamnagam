@@ -97,6 +97,8 @@ Object.assign(values.action, {
   update_identity_settings: 'تغییر وضعیت «میخوام بدونم»',
   message_text_viewed: 'مشاهدهٔ متن پیام', message_attempt_text_viewed: 'مشاهدهٔ متن تلاش ساخت پیام', report_viewed: 'مشاهدهٔ پروندهٔ گزارش',
   approve_manual_payment: 'تأیید واریز بانکی', reject_manual_payment: 'رد رسید بانکی', update_site_limits: 'ویرایش محدودیت‌های سایت',
+  recheck_gateway_payment: 'درخواست بررسی مجدد با درگاه', review_gateway_payment: 'ثبت بررسی دستی پرداخت', approve_gateway_payment: 'تأیید مستند پرداخت',
+  recheck_sms_delivery: 'استعلام وضعیت پیامک',
   configure_site_limits: 'پیکربندی محدودیت‌های سایت', update_ai_configuration: 'ویرایش تنظیمات هوش مصنوعی', update_message_package: 'ویرایش بستهٔ پیام',
   account_send_options: 'ویرایش گزینه‌های ارسال کاربر', account_delete_requested: 'ثبت درخواست حذف حساب', archive_unknown_outbox: 'بایگانی مورد نامعلوم صف',
   automatic_cost_halt: 'توقف خودکار به‌علت هزینه', bot_integration_disabled: 'غیرفعال‌کردن اتصال ربات', bot_integration_key_issued: 'صدور کلید اتصال ربات',

@@ -34,8 +34,9 @@ def encrypt(value):
     return Fernet(settings.PHONE_ENCRYPTION_KEY.encode()).encrypt(value.encode()).decode()
 
 
-def decrypt(value):
-    keys = [settings.PHONE_ENCRYPTION_KEY, *settings.PHONE_ENCRYPTION_FALLBACK_KEYS]
+def decrypt(value, *, keys=None):
+    if keys is None:
+        keys = [settings.PHONE_ENCRYPTION_KEY, *settings.PHONE_ENCRYPTION_FALLBACK_KEYS]
     return MultiFernet([Fernet(k.encode()) for k in keys]).decrypt(value.encode()).decode()
 
 

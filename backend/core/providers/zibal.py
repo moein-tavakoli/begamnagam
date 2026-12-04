@@ -56,6 +56,14 @@ class Zibal:
         result = data.get('result')
         if type(result) is int and result in {201, 202}:
             data = self._call('inquiry', payload)
+        return self._verified_payment(data, amount_toman, order_id)
+
+    def inquire_verified(self, *, authority, amount_toman, order_id):
+        if not valid_track(authority):
+            raise ProviderUnknown('zibal_invalid_track')
+        return self._verified_payment(self._call('inquiry', {'trackId': int(authority)}), amount_toman, order_id)
+
+    def _verified_payment(self, data, amount_toman, order_id):
         amount, status, reference = data.get('amount'), data.get('status'), data.get('refNumber')
         if (type(data.get('result')) is not int or data['result'] != 100 or type(status) is not int
                 or type(amount) is not int or amount != rial(amount_toman) or data.get('orderId') != order_id):
@@ -64,6 +72,9 @@ class Zibal:
             raise ProviderRejected('zibal_waiting')
         if status in UNPAID_TERMINAL_STATUSES:
             raise ProviderRejected('zibal_unpaid')
+        # Live inquiry can return the numeric bank reference as a JSON string.
+        if isinstance(reference, str) and re.fullmatch(r'[0-9]{1,19}', reference):
+            reference = int(reference)
         if status != 1 or type(reference) is not int or not 0 < reference < 2**63:
             raise ProviderUnknown('zibal_unverified')
         return VerifiedPayment(str(reference))

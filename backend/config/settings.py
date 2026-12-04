@@ -201,6 +201,8 @@ CELERY_TASK_REJECT_ON_WORKER_LOST = True
 # Provider network access is opt-in. Contract tests use loopback only.
 PROVIDER_NETWORK_MODE = os.getenv('PROVIDER_NETWORK_MODE', 'disabled')
 LIVE_PROVIDERS_ENABLED = flag('LIVE_PROVIDERS_ENABLED')
+SUPPORT_REPLY_SMS_ENABLED = flag('SUPPORT_REPLY_SMS_ENABLED')
+SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL = int(os.getenv('SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL', '0'))
 PROVIDER_TIMEOUT_SECONDS = float(os.getenv('PROVIDER_TIMEOUT_SECONDS', '8'))
 KAVENEGAR_BASE_URL = os.getenv('KAVENEGAR_BASE_URL', 'https://api.kavenegar.com')
 KAVENEGAR_API_KEY = os.getenv('KAVENEGAR_API_KEY', '')
@@ -220,6 +222,7 @@ PROVIDER_DAILY_BUDGET_UNLIMITED = flag('PROVIDER_DAILY_BUDGET_UNLIMITED')
 SMS_MAX_COST_RIAL = int(os.getenv('SMS_MAX_COST_RIAL', '0'))
 OTP_MAX_COST_RIAL = int(os.getenv('OTP_MAX_COST_RIAL', '0'))
 PILOT_RECIPIENT_HASHES = set(filter(None, os.getenv('PILOT_RECIPIENT_HASHES', '').split(',')))
+ZIBAL_PUBLIC_WITH_GIFTS = flag('ZIBAL_PUBLIC_WITH_GIFTS')
 SMS_RECIPIENT_POLICY = os.getenv('SMS_RECIPIENT_POLICY', 'pilot')
 if SMS_RECIPIENT_POLICY not in {'pilot', 'all'}:
     raise ImproperlyConfigured('SMS_RECIPIENT_POLICY must be pilot or all')
@@ -234,10 +237,18 @@ if KAVENEGAR_OTP_MODE not in {'sms', 'lookup'}:
     raise ImproperlyConfigured('Kavenegar OTP mode must be sms or lookup')
 if PROVIDER_DAILY_BUDGET_RIAL < 0:
     raise ImproperlyConfigured('Provider daily budget cannot be negative')
+if ZIBAL_PUBLIC_WITH_GIFTS and (
+        DEMO_MODE or DEBUG or PAYMENT_BACKEND != 'zibal' or PROVIDER_NETWORK_MODE != 'external'
+        or not LIVE_PROVIDERS_ENABLED or PROVIDER_ENVIRONMENT != 'live'
+        or SMS_BACKEND != 'kavenegar' or OTP_BACKEND != 'kavenegar' or SMS_RECIPIENT_POLICY != 'all'):
+    raise ImproperlyConfigured('Public Zibal requires the approved live SMS and payment profile')
+if SUPPORT_REPLY_SMS_ENABLED and PROVIDER_DAILY_BUDGET_UNLIMITED and not 0 < SMS_MAX_COST_RIAL <= SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL:
+    raise ImproperlyConfigured('Support reply notices require a separate SMS budget with unlimited gift sending')
 if PROVIDER_DAILY_BUDGET_UNLIMITED and (
         DEMO_MODE or DEBUG or PROVIDER_NETWORK_MODE != 'external' or not LIVE_PROVIDERS_ENABLED
         or PROVIDER_ENVIRONMENT != 'live' or SMS_BACKEND != 'kavenegar' or OTP_BACKEND != 'kavenegar'
-        or PAYMENT_BACKEND != 'disabled' or LOCAL_REAL_OTP_ENABLED or DEMO_TEST_TOOLS_ENABLED
+        or (PAYMENT_BACKEND != 'disabled' and not ZIBAL_PUBLIC_WITH_GIFTS)
+        or LOCAL_REAL_OTP_ENABLED or DEMO_TEST_TOOLS_ENABLED
         or SMS_RECIPIENT_POLICY != 'all'):
     raise ImproperlyConfigured('Unlimited daily provider spend requires the explicit live gift SMS profile')
 if LOCAL_REAL_OTP_ENABLED:
@@ -266,8 +277,8 @@ if PROVIDER_NETWORK_MODE == 'external':
     if PAYMENT_BACKEND in {'zarinpal', 'zibal'} and not all([
             PAYMENT_BACKEND == 'zibal' or ZARINPAL_MERCHANT_ID,
             OPERATIONS_OWNER, PROVIDER_CONTRACT_APPROVED, REFUND_PROCESS_APPROVED,
-            PILOT_RECIPIENT_HASHES, SMS_RECIPIENT_POLICY == 'pilot']):
-        raise ImproperlyConfigured('Paid activation requires operations/contract/refund pilot approval and a merchant for Zarinpal')
+            ZIBAL_PUBLIC_WITH_GIFTS or (PILOT_RECIPIENT_HASHES and SMS_RECIPIENT_POLICY == 'pilot')]):
+        raise ImproperlyConfigured('Paid activation requires operations/contract/refund approval and a merchant for Zarinpal')
     if OTP_BACKEND == 'kavenegar' and KAVENEGAR_OTP_MODE == 'lookup' and not KAVENEGAR_OTP_TEMPLATE:
         raise ImproperlyConfigured('Kavenegar lookup OTP requires an approved template')
     if min(SMS_MAX_COST_RIAL, OTP_MAX_COST_RIAL) <= 0 or (not PROVIDER_DAILY_BUDGET_UNLIMITED and PROVIDER_DAILY_BUDGET_RIAL <= 0):

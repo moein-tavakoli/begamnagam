@@ -1060,6 +1060,35 @@ class SupportMessage(models.Model):
         indexes = [models.Index(fields=['conversation', 'role', 'sequence'], name='support_role_sequence_idx')]
 
 
+class SupportReplyNotice(models.Model):
+    """Durable SMS intent for one support reply. Metadata is never message text."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    reply = models.OneToOneField(SupportMessage, on_delete=models.PROTECT, related_name='sms_notice')
+    recipient_hash = models.CharField(max_length=64, editable=False)
+    local_id = models.BigIntegerField(default=invitation_local_id, unique=True, editable=False)
+    status = models.CharField(max_length=12, default='pending')
+    available_at = models.DateTimeField(default=timezone.now)
+    submission_claimed_at = models.DateTimeField(null=True, blank=True)
+    lease_until = models.DateTimeField(null=True, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    provider_reference = models.CharField(max_length=64, blank=True)
+    last_error_code = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=['pending', 'submitting', 'accepted', 'delivered', 'failed', 'unknown', 'suppressed']),
+                name='support_notice_known_status'),
+        ]
+        indexes = [
+            models.Index(fields=['status', 'available_at'], name='support_notice_ready_idx'),
+            models.Index(fields=['status', 'submission_claimed_at'], name='support_notice_lookup_idx'),
+        ]
+
+
 class MessageAttempt(models.Model):
     """Private preview history; raw input is never dispatchable message content."""
     trial_environment = models.CharField(max_length=8, blank=True, default='', db_default='', editable=False)

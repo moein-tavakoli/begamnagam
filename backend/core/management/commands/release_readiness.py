@@ -75,6 +75,12 @@ def collect(path=None):
         'pilot_sending_window': settings.PILOT_POSITIVE_ONLY and limits.sending_window_enabled,
         'reviewed_terms': bool(settings.TERMS_VERSION.strip()) and not settings.TERMS_VERSION.startswith('draft') and all(os.getenv(k, '').lower() in {'true', 'yes', '1'} for k in ['TERMS_APPROVED', 'PRIVACY_POLICY_APPROVED']),
     }
+    if settings.ZIBAL_PUBLIC_WITH_GIFTS:
+        checks.pop('bounded_pilot')
+        checks['approved_public_zibal'] = (
+            settings.PAYMENT_BACKEND == 'zibal' and settings.SMS_RECIPIENT_POLICY == 'all'
+            and settings.PROVIDER_CONTRACT_APPROVED and settings.REFUND_PROCESS_APPROVED
+            and min(limits.sms_max_cost_rial, limits.otp_max_cost_rial) > 0)
     aggregates = {}
     if schema_ready:
         aggregates = {

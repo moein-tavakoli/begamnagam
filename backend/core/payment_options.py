@@ -31,10 +31,13 @@ def gateway_problem():
                 or settings.ZARINPAL_REDIRECT_BASE != 'https://www.zarinpal.com'):
             return 'نشانی درگاه واقعی معتبر نیست.'
     if not all([settings.OPERATIONS_OWNER, settings.PROVIDER_CONTRACT_APPROVED,
-                settings.REFUND_PROCESS_APPROVED, settings.SUPPORT_CONTACT,
-                settings.PILOT_RECIPIENT_HASHES, settings.SMS_RECIPIENT_POLICY == 'pilot',
-                getattr(settings, 'PROVIDER_DAILY_BUDGET_RIAL', 0) > 0,
-                not settings.PROVIDER_DAILY_BUDGET_UNLIMITED]):
+                settings.REFUND_PROCESS_APPROVED, settings.SUPPORT_CONTACT]):
+        return 'تنظیمات انتشار پرداخت روی سرور کامل نیست.'
+    if settings.ZIBAL_PUBLIC_WITH_GIFTS:
+        if backend != 'zibal' or settings.SMS_RECIPIENT_POLICY != 'all':
+            return 'پروفایل پرداخت عمومی زیبال روی سرور کامل نیست.'
+    elif (settings.SMS_RECIPIENT_POLICY != 'pilot' or not settings.PILOT_RECIPIENT_HASHES
+            or settings.PROVIDER_DAILY_BUDGET_RIAL <= 0 or settings.PROVIDER_DAILY_BUDGET_UNLIMITED):
         return 'تنظیمات انتشار پرداخت و بودجهٔ مجاز روی سرور کامل نیست.'
     return ''
 

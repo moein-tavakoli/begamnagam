@@ -168,6 +168,8 @@ def send(actor, data, key, *, thread_id=None, staff=False):
             thread.answered_customer_sequence = max(thread.answered_customer_sequence,reply_to)
             OperatorAudit.objects.create(actor=actor,action='support_reply',object_id=str(thread.pk),reason='پاسخ متنی پشتیبانی',
                 after={'message_id':str(message.pk),'sequence':message.sequence,'reply_to_sequence':reply_to})
+            from .support_notification import enqueue
+            enqueue(message)
         else:
             thread.last_customer_sequence = message.sequence
         thread.status, thread.closed_at, thread.updated_at = 'open', None, timezone.now()

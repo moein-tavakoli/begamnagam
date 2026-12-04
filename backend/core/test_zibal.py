@@ -212,6 +212,39 @@ class ZibalCheckoutTests(TestCase):
         with override_settings(PAYMENT_BACKEND='disabled'), self.assertRaises(ProviderDisabled):
             endpoint(BASE, '/v1/verify', HOSTS)
 
+    @override_settings(ZIBAL_PUBLIC_WITH_GIFTS=True,
+        PROVIDER_DAILY_BUDGET_UNLIMITED=True, PROVIDER_DAILY_BUDGET_RIAL=0, SMS_RECIPIENT_POLICY='all',
+        PILOT_RECIPIENT_HASHES=set())
+    def test_public_checkout_keeps_gifts_and_needs_no_phone_allowlist(self):
+        self.create_settings()
+        package = MessagePackage.objects.create(name='بستهٔ عمومی', message_count=3, price_toman=20000, active=True)
+        request = {'package_id': package.pk, 'package_revision': package.revision, 'payment_method': 'gateway',
+                   'wallet_consent': True, 'wallet_terms_version': WALLET_TERMS_VERSION}
+        flags = self.client.get('/api/v1/bootstrap').json()
+        self.assertTrue(flags['payment_options']['gateway_enabled'])
+        self.assertTrue(flags['package_checkout_enabled'])
+        with patch('core.providers.zibal.post', return_value={'result': 100, 'trackId': TRACK}):
+            response = self.post('/credit-purchases', request, HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+        self.assertEqual(response.json()['status'], 'pending')
+
+    @override_settings(ZIBAL_PUBLIC_WITH_GIFTS=True, SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL=2000,
+        PROVIDER_DAILY_BUDGET_UNLIMITED=True, PROVIDER_DAILY_BUDGET_RIAL=0)
+    def test_public_sms_is_unlimited_and_support_has_a_separate_budget(self):
+        from .budget import observe_cost, reserve_cost
+        from .models import SiteLimits, SpendBudget
+        from .providers import ProviderDisabled
+        SiteLimits.objects.update(provider_budget_unlimited=True)
+        reserve_cost('gift:test', 'sms', 5000)
+        first = reserve_cost('package:one', 'sms', 900)
+        self.assertEqual(first.pk, reserve_cost('package:one', 'sms', 900).pk)
+        reserve_cost('support:one', 'support', 1900)
+        reserve_cost('package:two', 'sms', 4000)
+        with self.assertRaisesRegex(ProviderDisabled, 'daily_budget_exhausted'):
+            reserve_cost('support:exhausted', 'support', 200)
+        reserve_cost('gift:again', 'sms', 1000)
+        observe_cost('package:one', 850)
+        self.assertEqual(SpendBudget.objects.get().reserved_rial, 12800)
+
     def test_test_merchant_never_activates_live_checkout(self):
         self.create_settings('zibal')
         with patch('core.providers.zibal.post') as provider:

@@ -3,7 +3,7 @@
 from unittest.mock import patch
 from django.test import TestCase, override_settings
 from . import test_message_tones as fixtures
-from .models import AIConfiguration, Preview
+from .models import AIConfiguration, Preview, RewriteUsage
 from .message_tones import choices, resolve
 
 
@@ -26,6 +26,7 @@ class BluntToneTests(TestCase):
                 [(row['id'], row['label']) for row in data['message_tones']], expected
             )
             self.assertEqual(data['default_message_tone'], 'firm')
+            self.assertIn('محتوای جنسی', data['message_tones'][-1]['description'])
         self.assertEqual(self.quote().json()['message_tone'], 'firm')
 
     def test_legacy_angry_is_not_a_fourth_public_option(self):
@@ -61,6 +62,19 @@ class BluntToneTests(TestCase):
             'core.gapgpt.rewrite_message', return_value='احمق، وسایلم را برندار.'
         ):
             self.assertEqual(self.quote('blunt').status_code, 422)
+        self.assertFalse(Preview.objects.exists())
+
+    @override_settings(AI_MODE='gapgpt', GAPGPT_API_KEY='synthetic-key', GAPGPT_MODEL='synthetic-model',
+        GAPGPT_DAILY_REQUEST_LIMIT=20, GAPGPT_USER_DAILY_LIMIT=10)
+    def test_blunt_rejects_sexual_input_before_using_the_model_or_quota(self):
+        AIConfiguration.objects.update(provider='gapgpt')
+        with patch('core.gapgpt.rewrite_message', return_value='امروز فرصت داری؟') as model:
+            result = self.quote('blunt', text='بکنمت؟')
+        self.assertEqual(result.status_code, 422, result.content)
+        self.assertIn('محتوای جنسی', result.json()['error']['message'])
+        self.assertNotContains(result, 'بکنمت', status_code=422)
+        model.assert_not_called()
+        self.assertFalse(RewriteUsage.objects.exists())
         self.assertFalse(Preview.objects.exists())
 
     def test_enable_migration_preserves_provider_and_non_tone_settings(self):

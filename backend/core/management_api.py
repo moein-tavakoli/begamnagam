@@ -13,6 +13,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from . import models as m
 from .account_options import update_account_options
+from .delivery_review import REMOVED_FILTER, REVIEW_SOURCES, SOURCE_FIELDS, STAFF_HIDDEN_FIELDS
 from .limit_defaults import REQUEST_LIMITS
 from .limit_services import LIMIT_SECTIONS, editable_values, update_limits, validate_reason
 from .limits import policy, request_limit
@@ -213,7 +214,11 @@ def records(request, resource):
     model, title, ordering, status_field, columns = spec
     phone_fields = PHONE_DISPLAY_FIELDS.get(resource)
     rows = model.objects.all()
-    if status and status_field:
+    staff_hidden_field = STAFF_HIDDEN_FIELDS.get(resource)
+    viewing_removed = bool(staff_hidden_field and status == REMOVED_FILTER)
+    if staff_hidden_field:
+        rows = rows.filter(**{f'{staff_hidden_field}__isnull': not viewing_removed})
+    if status and status_field and not viewing_removed:
         rows = rows.filter(**{status_field: status})
     query = query.strip()
     if query and resource != 'accounts':
@@ -241,11 +246,16 @@ def records(request, resource):
             from .queue_archive import archivable_outbox
             rows = rows.annotate(can_archive=Exists(archivable_outbox(timezone.now()).filter(pk=OuterRef('pk'))))
             fields.append('can_archive')
-        if resource in ('deliveries', 'outbox') and request.user.has_perm('core.operate_safety'):
-            from .delivery_review import SOURCE_FIELDS, reviewable_deliveries
+        if resource in REVIEW_SOURCES and request.user.has_perm('core.operate_safety'):
+            from .delivery_review import reviewable_deliveries
             eligible = reviewable_deliveries().filter(**{SOURCE_FIELDS[resource]: OuterRef('pk')})
             rows = rows.annotate(can_recheck_delivery=Exists(eligible))
             fields.append('can_recheck_delivery')
+        if staff_hidden_field and request.user.has_perm('core.operate_safety'):
+            from .delivery_review import uncertain_deliveries
+            dismissible = uncertain_deliveries().filter(staff_hidden_at__isnull=True, **{SOURCE_FIELDS[resource]: OuterRef('pk')})
+            rows = rows.annotate(can_dismiss_delivery=Exists(dismissible))
+            fields.append('can_dismiss_delivery')
         can_review_payments = resource == 'payments' and request.user.has_perm('core.approve_manual_payments')
         if can_review_payments:
             fields += ['authority', 'wallet_topup_id']
@@ -276,6 +286,8 @@ def records(request, resource):
             "invitation-sends": ["pending", "submitting", "accepted", "delivered", "delivered_demo", "failed", "unknown", "suppressed", "expired", "cancelled"],
             "outbox": ["pending", "submitting", "sent", "failed", "cancelled", "unknown", "archived"],
             "reports": ["open", "closed"], "moderation": ["accepted", "rejected"]}.get(resource, [])]
+    if staff_hidden_field:
+        choices.append((REMOVED_FILTER, REMOVED_FILTER))
     return {"title": title, "columns": [{"key": k, "label": label, "type": kind} for k, label, kind in columns],
         "rows": values, "total": total, "page": page, "page_size": page_size, "statuses": choices}
 
@@ -425,6 +437,12 @@ def payment_review(request):
 def delivery_review(request):
     from .delivery_review import review_delivery
     return review_delivery(request.user, body(request))
+
+
+@staff_api(['POST'], 'core.operate_safety')
+def delivery_dismiss(request):
+    from .delivery_review import dismiss_delivery
+    return dismiss_delivery(request.user, body(request))
 
 
 @staff_api(["POST"], "core.view_abusereport", automatic_reason=True)

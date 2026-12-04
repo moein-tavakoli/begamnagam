@@ -55,7 +55,7 @@ const states: Record<string, string> = {
   created: "ایجادشده", requested: "درخواست‌شده", processing: "در حال بررسی", refunded: "مستردشده",
   purchase: "خرید بسته", reserve: "رزرو ارسال", release: "برگشت اعتبار",
   payment: "دریافت", refund: "استرداد", critical: "بحرانی", high: "مهم", warning: "نیازمند توجه",
-  archived: "بایگانی‌شده", blocked: "مسدود", unavailable: "در دسترس نیست",
+  archived: "بایگانی‌شده", removed: "حذف‌شده از فهرست", blocked: "مسدود", unavailable: "در دسترس نیست",
   credited: "اعتبار افزوده شد", wallet_returned: "برگشت به کیف پول", sending: "در حال ارسال", simulated: "ثبت آزمایشی",
   topup: "شارژ کیف پول", order_debit: "برداشت هزینهٔ پیام", order_return: "برگشت هزینهٔ پیام", package_debit: "برداشت خرید بسته", payment_return: "برگشت پرداخت",
 };
@@ -75,7 +75,7 @@ export type GatewayPaymentReview = {
   can_approve: boolean;
 };
 export type PaymentReviewOperation = 'recheck' | 'review' | 'approve';
-export type ManagementAction = { name: string; label: string; object_id: string; value?: boolean; manualPayment?: { amount_toman: number }; accountLimits?: { sender_daily_limit: number | null; rewrite_daily_limit: number | null }; paymentReview?: GatewayPaymentReview & { operation: PaymentReviewOperation }; deliverySource?: 'deliveries' | 'outbox' };
+export type ManagementAction = { name: string; label: string; object_id: string; value?: boolean; manualPayment?: { amount_toman: number }; accountLimits?: { sender_daily_limit: number | null; rewrite_daily_limit: number | null }; paymentReview?: GatewayPaymentReview & { operation: PaymentReviewOperation }; deliverySource?: 'orders' | 'deliveries' | 'outbox' };
 export function managementActions(resource: string, row: ManagementRow, permissions: string[]): ManagementAction[] {
   const actions: ManagementAction[] = [];
   const add = (name: string, label: string, value?: boolean) => actions.push({ name, label, object_id: row.record_id, value });
@@ -112,6 +112,10 @@ export function managementActions(resource: string, row: ManagementRow, permissi
   if (resource === "alerts" && permissions.includes("view_operations") && !row.acknowledged_by_id) add("ack_alert", "ثبت بررسی");
   if ((resource === 'deliveries' || resource === 'outbox') && row.can_recheck_delivery === true && permissions.includes('operate_safety')) {
     actions.push({ name: 'recheck_sms_delivery', label: 'استعلام مجدد از کاوه‌نگار', object_id: row.record_id, deliverySource: resource });
+  }
+  if ((resource === 'orders' || resource === 'deliveries' || resource === 'outbox')
+      && row.can_dismiss_delivery === true && permissions.includes('operate_safety')) {
+    actions.push({ name: 'dismiss_unknown_delivery', label: 'حذف از فهرست', object_id: row.record_id, deliverySource: resource });
   }
   if (resource === "outbox" && row.can_archive === true && permissions.includes("operate_safety")) {
     add("archive_unknown_outbox", "خروج از صف");

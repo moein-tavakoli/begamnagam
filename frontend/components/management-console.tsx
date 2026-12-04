@@ -35,6 +35,7 @@ import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
+import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -82,21 +83,28 @@ export function ManagementConsole({ children }: { children: React.ReactNode }) {
 
 function MonitoringEntry({children}:{children:ReactNode}) {
   const [allowed,setAllowed]=useState<boolean|null>(null),[error,setError]=useState('');
-  const generation=useRef(0);
+  const accessRequest=useRef<AbortController|null>(null);
   const load=useCallback(async()=>{
-    const current=++generation.current;
-    setAllowed(null);setError('');
+    if(accessRequest.current)return;
+    const request=new AbortController();
+    accessRequest.current=request;
     try{
-      const result=await api<{allowed:boolean}>('/manage/monitoring/access');
-      if(current===generation.current)setAllowed(result.allowed===true);
-    }catch(e){if(current===generation.current)setError(errorMessage(e));}
+      const result=await api<{allowed:boolean}>('/manage/monitoring/access',{signal:request.signal});
+      if(!request.signal.aborted){setAllowed(result.allowed===true);setError('');}
+    }catch(e){
+      if(!request.signal.aborted){setAllowed(false);setError(errorMessage(e));}
+    }finally{
+      if(accessRequest.current===request)accessRequest.current=null;
+    }
   },[]);
   useEffect(()=>{
     void load();
-    const refresh=()=>{void load();};
-    const visible=()=>{if(document.visibilityState==='visible')refresh();};
-    window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);
-    return()=>{generation.current++;window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};
+    const resume=()=>{if(!document.hidden)void load();};
+    window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
+    return()=>{
+      accessRequest.current?.abort();accessRequest.current=null;
+      window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);
+    };
   },[load]);
   const failed=useCallback(()=>{void load();},[load]);
   return <ManagementMonitoringLayout active={allowed === true}>
@@ -112,6 +120,12 @@ function MonitoringEntry({children}:{children:ReactNode}) {
   </ManagementMonitoringLayout>;
 }
 
+function staffAccessKey(session: ManagementSession | null) {
+  if (!session?.authenticated) return '';
+  return JSON.stringify([session.session_identity, [...(session.permissions ?? [])].sort(),
+    (session.resources ?? []).map(resource => resource.key).sort()]);
+}
+
 function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNode;supportIdentity:{current:string|undefined};supportMemory:{current:SupportWorkspaceMemory}}) {
   const pathname = usePathname();
   const router=useRouter();
@@ -122,43 +136,59 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
   const [epoch, setEpoch] = useState(0);
   const [action, setAction] = useState<ManagementAction | null>(null);
   const smsTemplateMemory = useRef<SmsTemplateDraftMemory>(null);
-  const sessionGeneration = useRef(0);
-  const loadSession = useCallback(async () => {
-    const generation = ++sessionGeneration.current;
-    setSession(null); setAction(null); setError("");
-    try {
-      const current = await api<ManagementSession>("/manage/session");
-      if (generation === sessionGeneration.current) {
-        if (!current.authenticated || !current.permissions?.includes('manage_site_limits') || supportIdentity.current !== current.session_identity) smsTemplateMemory.current = null;
-        if (!current.authenticated || !current.permissions?.includes('support_chat') || supportIdentity.current !== current.session_identity) supportMemory.current={thread:null,composer:{draft:"",pending:null}};
-        supportIdentity.current=current.session_identity;
-        setSession(current);
-      }
-    }
-    catch (e) { if (generation === sessionGeneration.current) setError(errorMessage(e)); }
+  const liveSession = useRef<ManagementSession | null>(null);
+  const sessionRequest = useRef<AbortController | null>(null);
+  const cancelSessionCheck = useCallback(() => {
+    sessionRequest.current?.abort();
+    sessionRequest.current = null;
   }, []);
+  const acceptSession = useCallback((current: ManagementSession | null) => {
+    const authenticated = current?.authenticated === true;
+    const identityChanged = supportIdentity.current !== current?.session_identity;
+    const accessChanged = liveSession.current?.authenticated && staffAccessKey(liveSession.current) !== staffAccessKey(current);
+    if (!authenticated || identityChanged || accessChanged) setAction(null);
+    if (!authenticated || identityChanged || accessChanged || !current?.permissions?.includes('manage_site_limits')) smsTemplateMemory.current = null;
+    if (!authenticated || identityChanged || accessChanged || !current?.permissions?.includes('support_chat')) {
+      supportMemory.current={thread:null,composer:{draft:"",pending:null}};
+    }
+    supportIdentity.current=current?.session_identity;
+    liveSession.current=current;
+    setSession(current);
+  }, [supportIdentity,supportMemory]);
+  const loadSession = useCallback(async () => {
+    if (sessionRequest.current) return;
+    const request = new AbortController();
+    sessionRequest.current = request;
+    try {
+      const current = await api<ManagementSession>("/manage/session", { signal: request.signal });
+      if (!request.signal.aborted) { acceptSession(current); setError(""); }
+    } catch (e) {
+      if (!request.signal.aborted) { acceptSession(null); setError(errorMessage(e)); }
+    } finally {
+      if (sessionRequest.current === request) sessionRequest.current = null;
+    }
+  }, [acceptSession]);
   useEffect(() => {
     void loadSession();
-    const refresh = () => { void loadSession(); };
-    const visible = () => { if (document.visibilityState === "visible") refresh(); };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", visible);
+    const resume = () => { if (!document.hidden) void loadSession(); };
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
     return () => {
-      sessionGeneration.current += 1;
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", visible);
+      cancelSessionCheck();
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
-  }, [loadSession]);
+  }, [loadSession,cancelSessionCheck]);
   const failed = useCallback((e: unknown) => {
     if (e instanceof ApiError && ['management_login_required','forbidden'].includes(e.code)) {
-      smsTemplateMemory.current = null;
-      supportMemory.current={thread:null,composer:{draft:"",pending:null}}; supportIdentity.current=undefined; setAction(null);
-      if(e.code==='management_login_required')setSession({authenticated:false});else void loadSession();
+      cancelSessionCheck();
+      if(e.code==='management_login_required')acceptSession({authenticated:false});
+      else {acceptSession(null);void loadSession();}
     }
-  }, [loadSession]);
+  }, [loadSession,cancelSessionCheck,acceptSession]);
   async function signOut() {
     setBusy(true); setError("");
-    try { await api("/manage/logout", { method: "POST", body: {} }); smsTemplateMemory.current = null; supportMemory.current={thread:null,composer:{draft:"",pending:null}}; supportIdentity.current=undefined; setSession({ authenticated: false }); }
+    try { await api("/manage/logout", { method: "POST", body: {} }); cancelSessionCheck(); acceptSession({ authenticated: false }); }
     catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }
@@ -181,7 +211,7 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
       {allowed&&(route.userId?<UserActivity key={`${route.userId}-${epoch}`} userId={route.userId} permissions={permissions} resources={session?.resources||[]} onFailure={failed}/>:active==='staff'?<ManagementStaff view={pathname.endsWith('/roles')?'roles':'employees'} onFailure={failed}/>:active==='changelog'?<ManagementChangelog onFailure={failed}/>:active==='examples'?<ExampleSettings onFailure={failed}/>:active==='support'?<SupportInbox onFailure={supportFailure} memory={supportMemory}/>:active==='dashboard'?<Dashboard key={`dashboard-${epoch}`} canOperate={permissions.includes('operate_safety')} onAction={setAction} onFailure={failed}/>:active==='limits'?<Limits canManageMonitoringAccess={permissions.includes('manage_monitoring_access')} canManageZibal={permissions.includes('manage_zibal_settings')} onFailure={failed}/>:active==='sms-template'?<SmsTemplateSettings onFailure={failed} memory={smsTemplateMemory} canManageKavenegarKey={permissions.includes('manage_kavenegar_key')}/>:active==='ai'?<AISettings onFailure={failed}/>:active==='manual-settings'?<ManualPaymentSettings onFailure={failed}/>:active==='packages'?<PackageSettings onFailure={failed}/>:active&&<Records key={`${active}-${epoch}`} resource={active} permissions={permissions} onAction={setAction} onFailure={failed}/>)}
       {children}
       {action && (action.paymentReview ? <PaymentReviewDialog action={{ ...action, paymentReview: action.paymentReview }} {...actionHandlers}/>
-        : action.deliverySource ? <DeliveryRecheckDialog action={action} {...actionHandlers}/>
+        : action.name === 'recheck_sms_delivery' ? <DeliveryRecheckDialog action={action} {...actionHandlers}/>
         : ['grant_package','approve_card','reject_card'].includes(action.name) ? <ManualPaymentDialog action={action} {...actionHandlers}/>
         : <ActionDialog action={action} {...actionHandlers}/>)}
   </>;
@@ -190,9 +220,9 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
       <Stack direction="row" spacing={1} sx={{alignItems:'center'}}><ShieldOutlined color="primary"/><Typography component="h1" variant="h5">مدیریت بگم نگم</Typography></Stack>
       <Typography color="text.secondary">با نام کاربری و رمز حساب مدیر وارد شوید.</Typography>
       {error&&<Failure message={error} retry={()=>void loadSession()}/>}
-      {!session?<Loading/>:<Login onLogin={current=>{if(supportIdentity.current!==current.session_identity)supportMemory.current={thread:null,composer:{draft:'',pending:null}};supportIdentity.current=current.session_identity;setSession(current);if(!managementNavigation(current).some(item=>item.key===active)&&!current.resources?.some(item=>item.key===active)){const target=managementLanding(current);if(target)router.replace(target);}}}/>}
+      {!session?<Loading/>:<Login onLogin={current=>{cancelSessionCheck();acceptSession(current);if(!managementNavigation(current).some(item=>item.key===active)&&!current.resources?.some(item=>item.key===active)){const target=managementLanding(current);if(target)router.replace(target);}}}/>}
       <Button component={Link} href="/" variant="text" startIcon={<ArrowForwardRounded/>}>مشاهدهٔ سایت</Button>
-    </ContentCard></Stack> : <ManagementFrame session={session} pathname={pathname} title={title} active={active} supportCount={supportCount} busy={busy} onSignOut={()=>void signOut()}>{workspace}</ManagementFrame>}
+    </ContentCard></Stack> : <ManagementFrame key={staffAccessKey(session)} session={session} pathname={pathname} title={title} active={active} supportCount={supportCount} busy={busy} onSignOut={()=>void signOut()}>{workspace}</ManagementFrame>}
   </>;
 }
 
@@ -326,6 +356,7 @@ function ActionDialog({ action, onClose, onComplete, onFailure }: { action: Mana
   const [report, setReport] = useState<{ details: string; reviewed_text: string; reason: string; status: string } | null>(null);
   const [texts, setTexts] = useState<MessageTexts | null>(null);
   const archiving = action.name === 'archive_unknown_outbox';
+  const dismissing = action.name === 'dismiss_unknown_delivery';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setError("");
     try {
@@ -335,7 +366,12 @@ function ActionDialog({ action, onClose, onComplete, onFailure }: { action: Mana
         ...(action.name === 'account_limits' ? { values: countValues } : {}) };
       if (action.name === "review") setReport(await api(`/manage/reports/${action.object_id}/review`, { method: "POST", body: values }));
       else if (action.name === "message_texts") setTexts(await api(`/manage/orders/${action.object_id}/texts`, { method: "POST", body: values }));
-      else { await api("/manage/actions", { method: "POST", body: values }); onComplete(); }
+      else {
+        const path = dismissing ? '/manage/deliveries/dismiss' : '/manage/actions';
+        const payload = dismissing ? { source: action.deliverySource, record_id: action.object_id } : values;
+        await api(path, { method: 'POST', body: payload });
+        onComplete();
+      }
     } catch (e) { setError(errorMessage(e)); onFailure(e); } finally { setBusy(false); }
   }
   return <ManagementDialog title={action.label} onClose={onClose} busy={busy}>
@@ -345,8 +381,10 @@ function ActionDialog({ action, onClose, onComplete, onFailure }: { action: Mana
       {action.name==='account_limits'&&<Box component="fieldset" disabled={busy} sx={{border:0,p:0,m:0,minWidth:0}}><Stack spacing={3}><Alert severity="info">تنظیم فقط برای همین حساب است. تعداد نامحدود، اعتبار پیام یا کنترل‌های محتوا و گیرنده را حذف نمی‌کند.</Alert><AccountLimitInput name="sender_daily_limit" label="سقف تعداد ارسال در ۲۴ ساعت" value={action.accountLimits?.sender_daily_limit??null}/><AccountLimitInput name="rewrite_daily_limit" label="بازنویسی در روز" value={action.accountLimits?.rewrite_daily_limit??null}/></Stack></Box>}
       {action.name==='confirm_refund'&&<><Alert severity="warning">ابتدا بازپرداخت را خارج از سایت انجام دهید؛ این اقدام فقط ثبت سند است.</Alert><ManagementInput label="مرجع سند بازپرداخت" name="reference" minLength={3} maxLength={100} required/></>}
       {archiving && <Alert severity="warning">این مورد از صف فعال و استعلام خودکار خارج می‌شود. نتیجهٔ نامعلوم و سابقهٔ ارسال برای پیگیری حفظ می‌شوند.</Alert>}
-      <ManagementButton disabled={busy} startIcon={archiving ? <ArchiveOutlined/> : ['message_texts','review'].includes(action.name) ? <VisibilityOutlined/> : <CheckCircleOutline/>}>
-        {busy ? 'در حال ثبت…' : archiving ? 'بایگانی مورد' : action.name === 'message_texts' ? 'ثبت مشاهده و نمایش متن‌ها' : action.name === 'review' ? 'ثبت مشاهده و بازکردن پرونده' : 'تأیید و ثبت اقدام'}
+      {dismissing && <Alert severity="warning">ردیف به فیلتر «حذف‌شده از فهرست» منتقل می‌شود. پیگیری نتیجهٔ ارسال و سابقهٔ مالی برقرار می‌ماند.</Alert>}
+      <ManagementButton disabled={busy} color={dismissing ? 'error' : undefined}
+        startIcon={dismissing ? <DeleteOutlineRounded/> : archiving ? <ArchiveOutlined/> : ['message_texts','review'].includes(action.name) ? <VisibilityOutlined/> : <CheckCircleOutline/>}>
+        {busy ? 'در حال ثبت…' : dismissing ? action.label : archiving ? 'بایگانی مورد' : action.name === 'message_texts' ? 'ثبت مشاهده و نمایش متن‌ها' : action.name === 'review' ? 'ثبت مشاهده و بازکردن پرونده' : 'تأیید و ثبت اقدام'}
       </ManagementButton>
     </Stack>}
   </ManagementDialog>;
@@ -433,7 +471,7 @@ function RowActions({ resource, row, permissions, onAction, tabIndex=0 }: { reso
         <MenuItem key="invitations" component={Link} href={managementUserHref(row.record_id, "invitations")} onClick={close}><ListItemIcon><ManagementIcon name="invitations"/></ListItemIcon>دعوت‌های کاربر</MenuItem>,
       ]}
       {actions.map(item => <MenuItem key={item.name} onClick={() => { close(); onAction(item); }}>
-        <ListItemIcon>{item.name === 'archive_unknown_outbox' ? <ArchiveOutlined/> : item.deliverySource ? <RefreshRounded/> : <SettingsOutlined/>}</ListItemIcon>
+        <ListItemIcon>{item.name === 'dismiss_unknown_delivery' ? <DeleteOutlineRounded/> : item.name === 'archive_unknown_outbox' ? <ArchiveOutlined/> : item.name === 'recheck_sms_delivery' ? <RefreshRounded/> : <SettingsOutlined/>}</ListItemIcon>
         {item.label}
       </MenuItem>)}
     </Menu>

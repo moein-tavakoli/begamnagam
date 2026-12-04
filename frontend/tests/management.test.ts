@@ -31,6 +31,16 @@ test('unknown SMS actions query the same message and preserve the archive option
     ['recheck_sms_delivery', 'archive_unknown_outbox']);
 });
 
+test('dismissal of an uncertain message uses its original management row and operator permission', () => {
+  const row: ManagementRow = { record_id: 'sms1', can_dismiss_delivery: true };
+  for (const resource of ['orders', 'deliveries', 'outbox']) {
+    assert.deepEqual(managementActions(resource, row, []), []);
+    assert.deepEqual(managementActions(resource, row, ['operate_safety']).map(action => [action.name, action.deliverySource]),
+      [['dismiss_unknown_delivery', resource]]);
+    assert.deepEqual(managementActions(resource, { ...row, can_dismiss_delivery: false }, ['operate_safety']), []);
+  }
+});
+
 test("report viewing and triage stay separate and no order replay action is exposed", () => {
   const report: ManagementRow = { record_id: "case1", status: "open" };
   assert.deepEqual(managementActions("reports", report, []).map(action => action.name), ["review"]);

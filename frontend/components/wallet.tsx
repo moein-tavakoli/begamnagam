@@ -128,7 +128,7 @@ export function Wallet() {
   }
   return <div className="account-page wallet-page wrap"><div className="account-heading"><h1>کیف پول من</h1></div><ServiceState />
     {!data?.authenticated ? <div className="account-card"><AuthGate purpose="برای دیدن کیف پول، شمارهٔ خودت را تأیید کن." /></div> : <>
-      <section className="account-card wallet-overview"><span>موجودی قابل استفاده</span><strong>{wallet ? walletToman(wallet.balance_toman) : 'در حال دریافت…'}</strong><p>با موجودی کیف پول بستهٔ پیام می‌خری. این اعتبار برداشت یا انتقال بانکی ندارد؛ برگشت هزینهٔ پرداخت‌های دارای این شرایط به همین کیف پول انجام می‌شود.</p><Link href="/pricing" prefetch={false} className="button secondary">خرید بستهٔ پیام</Link></section>
+      <section className="account-card wallet-overview"><span>موجودی قابل استفاده</span><strong data-private-snapshot>{wallet ? walletToman(wallet.balance_toman) : 'در حال دریافت…'}</strong><p>با موجودی کیف پول بستهٔ پیام می‌خری. این اعتبار برداشت یا انتقال بانکی ندارد؛ برگشت هزینهٔ پرداخت‌های دارای این شرایط به همین کیف پول انجام می‌شود.</p><Link href="/pricing" prefetch={false} className="button secondary">خرید بستهٔ پیام</Link></section>
       <section className="account-card"><h2>شارژ با درگاه بانکی</h2><ErrorBox message={error} />
         {!wallet ? <button type="button" className="button secondary" onClick={() => void load()}>دریافت موجودی</button> : !wallet.wallet_enabled || !wallet.gateway_enabled ? <p className="muted">شارژ جدید کیف پول فعلاً فعال نیست. موجودی و سوابق قبلی حفظ شده‌اند.</p> : <form className="wallet-topup-form" onSubmit={topup}>
           <label htmlFor="wallet-amount">مبلغ شارژ (تومان)</label><DigitInput id="wallet-amount" name="amount" type="number" min={zibal ? 100 : 1} max={zibal ? 400_000_000 : 2_147_483_647} step={1} inputMode="numeric" required disabled={busy || needsPolling} />
@@ -144,9 +144,9 @@ export function Wallet() {
         {recoveringTopup && !hasPending && <p className="wallet-status" role="status">در حال بررسی وضعیت همان درخواست شارژ…</p>}
       </section>
       <section className="account-card"><div className="wallet-section-heading"><h2>گردش کیف پول</h2><button className="button secondary" type="button" disabled={busy} onClick={() => void load()}>تازه‌سازی</button></div>
-        {!wallet?.entries.length ? <p className="muted">هنوز تراکنشی ثبت نشده است.</p> : <ol className="wallet-history">{wallet.entries.map(item => <li key={item.id}><div><b>{walletEntryLabel(item.kind)}</b><time>{dateFormatter.format(new Date(item.created_at))}</time></div><strong>{['order_debit','package_debit'].includes(item.kind) ? '−' : '+'} {walletToman(item.amount_toman)}</strong><small>موجودی پس از تراکنش: {walletToman(item.balance_after_toman)}</small></li>)}</ol>}
+        {!wallet?.entries.length ? <p className="muted">هنوز تراکنشی ثبت نشده است.</p> : <ol className="wallet-history" data-private-snapshot>{wallet.entries.map(item => <li key={item.id}><div><b>{walletEntryLabel(item.kind)}</b><time>{dateFormatter.format(new Date(item.created_at))}</time></div><strong>{['order_debit','package_debit'].includes(item.kind) ? '−' : '+'} {walletToman(item.amount_toman)}</strong><small>موجودی پس از تراکنش: {walletToman(item.balance_after_toman)}</small></li>)}</ol>}
       </section>
-      {!!wallet?.topups.length && <section className="account-card"><h2>درخواست‌های شارژ</h2><ol className="wallet-history">{wallet.topups.map(item => <li key={item.id}><div><b>{walletToman(item.amount_toman)}</b><span>{topupLabel(item.status)}</span></div>
+      {!!wallet?.topups.length && <section className="account-card"><h2>درخواست‌های شارژ</h2><ol className="wallet-history" data-private-snapshot>{wallet.topups.map(item => <li key={item.id}><div><b>{walletToman(item.amount_toman)}</b><span>{topupLabel(item.status)}</span></div>
         <Link prefetch={false} href={paymentReceiptHref({ kind:'topup', id:item.id })} className="button ghost">رسید پرداخت</Link>
         {item.status === 'pending' && item.redirect_url && <button className="button secondary" type="button" onClick={() => continuePayment(item.redirect_url!)}>ادامهٔ همان پرداخت</button>}
       </li>)}</ol></section>}

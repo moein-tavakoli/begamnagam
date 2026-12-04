@@ -510,7 +510,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
 
           {step > 0 && !finished && !data?.authenticated && <AuthGate renderActions={renderActions} />}
           {step > 0 && !finished && data?.authenticated && (
-            <form className="review-form" aria-labelledby="compose-title" onSubmit={preview ? createOrder : makePreview} noValidate>
+            <form className="review-form" aria-labelledby="compose-title" data-private-snapshot={!!preview || undefined} onSubmit={preview ? createOrder : makePreview} noValidate>
               {initialPreview ? <p className="shared-destination" role="note">
                 {isReply ? "مقصد همان گیرندهٔ پاسخ است." : isShared ? "مقصد همان صاحب لینک شخصی است." :
                   <>گیرندهٔ همین پیام <bdi dir="ltr">{trialRecipient ?? initialPreview.recipient_masked}</bdi></>}
@@ -586,7 +586,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
           )}
 
           {finished && order && (
-            <div className="receipt-panel compact-receipt">
+            <div className="receipt-panel compact-receipt" data-private-snapshot>
               <div
                 className={`receipt-icon ${sendFeedback(order.status) === "accepted" ? "has-succeeded" : unsuccessful ? "has-failed" : "is-uncertain"}`}
               >

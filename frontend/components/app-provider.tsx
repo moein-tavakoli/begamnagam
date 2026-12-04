@@ -26,6 +26,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const generation=useRef(0);
   const identity=useRef<string|undefined>(undefined);
   const messageVisibility=useRef<string|undefined>(undefined);
+  const hasBootstrap=useRef(false);
   const bootstrapRequest=useRef<AbortController | null>(null);
   const authenticationInFlight=useRef(false);
   const resumeAfterAuthentication=useRef(false);
@@ -34,18 +35,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const loadBootstrap = useCallback(async ({ keepGuestOnFailure = false } = {}) => {
+  const loadBootstrap = useCallback(async ({ background = false } = {}) => {
+    if (background && bootstrapRequest.current) return;
     const current=++generation.current;
     bootstrapRequest.current?.abort();
     const controller=new AbortController();
     bootstrapRequest.current=controller;
-    if(!keepGuestOnFailure){setLoading(true);setError("");}
+    if(!background){setLoading(true);setError("");}
     try {
       const result=await api<Bootstrap>("/bootstrap", { signal: controller.signal });
       if(current===generation.current) {
         if(identity.current !== result.session_identity || messageVisibility.current !== result.message_visibility_revision) setPrivacyEpoch(v=>v+1);
         identity.current=result.session_identity;
         messageVisibility.current=result.message_visibility_revision;
+        hasBootstrap.current=true;
         setData(result);
         setError("");
         if (!document.hidden) setPrivacyPending(false);
@@ -53,15 +56,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       if(current===generation.current && !controller.signal.aborted){
-        if(keepGuestOnFailure && !identity.current)return;
+        const accessDenied=error instanceof ApiError && ['authentication_required','forbidden'].includes(error.code);
+        if(background && hasBootstrap.current && !accessDenied){
+          if(identity.current) {
+            setPrivacyPending(true);
+            setError(errorMessage(error));
+          }
+          return;
+        }
         identity.current=undefined;
         messageVisibility.current=undefined;
+        hasBootstrap.current=false;
         setPrivacyEpoch(v=>v+1);
         setData(null);
         setPrivacyPending(false);
         setError(errorMessage(error));
       }
     } finally {
+      if(bootstrapRequest.current===controller)bootstrapRequest.current=null;
       if(current===generation.current) setLoading(false);
     }
   }, []);
@@ -85,7 +97,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       authenticationInFlight.current=false;
       if(resumeAfterAuthentication.current && !document.hidden){
         resumeAfterAuthentication.current=false;
-        await loadBootstrap();
+        await loadBootstrap({background:true});
       }
     }
   },[loadBootstrap]);
@@ -95,7 +107,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(()=>{
     const channel=openSessionChannel();
     let pendingReset: Promise<void> | undefined;
-    const clear=()=>{pendingReset=undefined;generation.current+=1;bootstrapRequest.current?.abort();identity.current=undefined;messageVisibility.current=undefined;setData(null);setPrivacyEpoch(v=>v+1);void loadBootstrap();};
+    const clear=()=>{pendingReset=undefined;generation.current+=1;bootstrapRequest.current?.abort();identity.current=undefined;messageVisibility.current=undefined;hasBootstrap.current=false;setData(null);setPrivacyEpoch(v=>v+1);void loadBootstrap();};
     const local=(event: Event)=>{
       channel?.postMessage('session-changed');
       const settled=(event as CustomEvent<{settled?: Promise<void>}>).detail?.settled;
@@ -127,8 +139,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // The server's next response decides whether the panel can reappear.
       setData(current=>current?.identity_requests_enabled ? {...current,identity_requests_enabled:false} : current);
       if(document.hidden || pendingReset || authenticationInFlight.current)return;
-      if(identity.current)void reload();
-      else void loadBootstrap({keepGuestOnFailure:true});
+      bootstrapRequest.current?.abort();
+      bootstrapRequest.current=null;
+      void loadBootstrap({background:true});
     };
     const identitySettingChanged=()=>{
       channel?.postMessage(identitySettingsChanged);
@@ -138,21 +151,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if(event.data==='session-changed' || event.data==='message-hidden')clear();
       else if(event.data===identitySettingsChanged)refreshIdentitySetting();
     };
-    const restore=(event:PageTransitionEvent)=>{if(event.persisted)clear();};
     const focus=()=>{
       if(document.hidden)return;
       if(authenticationInFlight.current){resumeAfterAuthentication.current=true;return;}
       if(pendingReset)return;
       resumeAfterAuthentication.current=false;
       if(identity.current) setPrivacyPending(true);
-      void reload();
+      void loadBootstrap({background:true});
     };
+    const restore=(event:PageTransitionEvent)=>{if(event.persisted)focus();};
     const visibility=()=>{
       if(document.hidden){
         if(identity.current) setPrivacyPending(true);
         if(!authenticationInFlight.current && !pendingReset){
           generation.current+=1;
           bootstrapRequest.current?.abort();
+          bootstrapRequest.current=null;
         }
       } else focus();
     };
@@ -160,8 +174,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // from another device cannot broadcast to this tab.
     const timer=setInterval(()=>{
       if(document.hidden || pendingReset || authenticationInFlight.current)return;
-      if(identity.current)void reload();
-      else if(recipientIdentityView())void loadBootstrap({keepGuestOnFailure:true});
+      if(identity.current || recipientIdentityView())void loadBootstrap({background:true});
     },30000);
     window.addEventListener('privacy-reset',local);
     window.addEventListener('message-visibility-changed',hiddenMessage);
@@ -174,8 +187,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   },[reload,loadBootstrap]);
   return (
     <AppContext.Provider value={{ data, loading, error, reload, verifyOtp }}>
-      {privacyPending && <p role="status" className="service-loading">در حال بررسی دسترسی…</p>}
-      <div key={privacyEpoch} className="app-shell" hidden={privacyPending}>{children}</div>
+      <div key={privacyEpoch} className="app-shell" data-access-pending={privacyPending || undefined}>{children}</div>
     </AppContext.Provider>
   );
 }

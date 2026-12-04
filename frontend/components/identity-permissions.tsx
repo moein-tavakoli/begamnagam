@@ -143,7 +143,7 @@ export function IdentityPermissions() {
     {notice && <p className="success-notice" role="status">{notice}</p>}
     {loading && <p className="small muted" role="status">در حال بررسی درخواست‌ها…</p>}
     {!loading && !error && rows.length === 0 && <p className="small muted">هنوز درخواستی در این بخش نیست.</p>}
-    <div className={styles.list}>
+    <div className={styles.list} data-private-snapshot>
       {rows.map(row => <article className={styles.request} key={row.id} aria-label={direction === 'incoming' ? 'درخواست نمایش شمارهٔ من' : 'درخواست من برای شناختن فرستنده'}>
         <h3>{direction === 'incoming' ? 'گیرندهٔ پیامت می‌خواد بدونه کی هستی' : 'درخواست شناختن فرستنده'}</h3>
         {row.message_created_at && <p className="small muted">پیام {new Intl.DateTimeFormat('fa-IR', {dateStyle: 'medium', timeStyle: 'medium'}).format(new Date(row.message_created_at))}</p>}

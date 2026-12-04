@@ -19,6 +19,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .home-flow .compose-panel::-we
 body { margin: 0; font-family: "Vazirmatn FD", "Vazirmatn", Tahoma, sans-serif; font-size: 16px; line-height: 1.9; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
 pre, code, kbd, samp { font-family: "Vazirmatn FD", "Vazirmatn", monospace; }
 body { -webkit-user-select: none; user-select: none; }
+/* Keep the page layout in place while retained private data is revalidated. */
+.app-shell[data-access-pending] [data-private-snapshot] { visibility: hidden; }
 input, textarea, select, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: text; user-select: text; }
 button, input, textarea, select { font: inherit; }
 button, a, summary { touch-action: manipulation; }

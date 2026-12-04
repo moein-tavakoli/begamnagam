@@ -31,6 +31,64 @@ class QueueArchiveTests(TestCase):
         MessageDelivery.objects.filter(order=order).update(status='unknown',created_at=age,provider_reference='700')
         return Order.objects.get(pk=order.pk),Outbox.objects.get(order=order),MessageDelivery.objects.get(order=order)
 
+    def test_staff_can_dismiss_new_unknown_delivery_from_management_lists_only(self):
+        order, event, delivery = self.unknown(days=0)
+        actor = get_user_model().objects.create_superuser('dismiss-operator')
+        staff = Client(enforce_csrf_checks=True)
+        staff.force_login(actor)
+        staff.get('/api/v1/manage/session')
+        headers = {'content_type': 'application/json', 'HTTP_X_CSRFTOKEN': staff.cookies['csrftoken'].value}
+        endpoint = '/api/v1/manage/deliveries/dismiss'
+        payload = {'source': 'orders', 'record_id': str(order.pk)}
+        lists = {'orders': order.pk, 'deliveries': delivery.pk, 'outbox': event.pk}
+
+        self.assertEqual(staff.post(endpoint, payload, content_type='application/json').status_code, 403)
+        for resource in lists:
+            data = staff.post('/api/v1/manage/records/' + resource, {'status': 'unknown'}, **headers).json()
+            self.assertTrue(data['rows'][0]['can_dismiss_delivery'])
+            self.assertIn(['removed', 'removed'], data['statuses'])
+
+        balance = Account.objects.get(user=self.user).free_sends_remaining
+        with patch('core.provider_delivery.Kavenegar.submit') as send:
+            for attempt in (payload, {'source': 'outbox', 'record_id': str(event.pk)}):
+                result = staff.post(endpoint, attempt, **headers)
+                self.assertEqual(result.status_code, 200, result.content)
+            send.assert_not_called()
+
+        for resource, identifier in lists.items():
+            path = '/api/v1/manage/records/' + resource
+            for status in ('', 'unknown'):
+                self.assertEqual(staff.post(path, {'status': status}, **headers).json()['rows'], [])
+            rows = staff.post(path, {'status': 'removed'}, **headers).json()['rows']
+            self.assertEqual([row['record_id'] for row in rows], [str(identifier)])
+            self.assertFalse(rows[0]['can_dismiss_delivery'])
+
+        self.assertEqual(OperatorAudit.objects.filter(action='dismiss_unknown_delivery', actor=actor).count(), 1)
+        order.refresh_from_db()
+        event.refresh_from_db()
+        self.assertEqual((order.status, event.state, order.owner_hidden_at), ('unknown', 'unknown', None))
+        self.assertEqual(Account.objects.get(user=self.user).free_sends_remaining, balance)
+        with patch('core.provider_delivery.Kavenegar.status', return_value=SMSResult('delivered', '700')):
+            self.assertEqual(reconcile_delivery(delivery.pk), 'checked')
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'delivered')
+        self.assertIsNone(order.owner_hidden_at)
+
+    def test_dismissal_requires_source_permission_and_rejects_resolved_delivery(self):
+        order, event, delivery = self.unknown()
+        staff = Client()
+        actor = get_user_model().objects.create_user('restricted-dismiss-operator', is_staff=True)
+        actor.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='operate_safety'))
+        staff.force_login(actor)
+        endpoint = '/api/v1/manage/deliveries/dismiss'
+        payload = {'source': 'deliveries', 'record_id': str(delivery.pk)}
+        self.assertEqual(staff.post(endpoint, payload, content_type='application/json').status_code, 403)
+        actor.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='view_messagedelivery'))
+        MessageDelivery.objects.filter(pk=delivery.pk).update(status='delivered')
+        response = staff.post(endpoint, payload, content_type='application/json')
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertFalse(OperatorAudit.objects.filter(action='dismiss_unknown_delivery').exists())
+
     def test_archive_is_audited_idempotent_and_preserves_history_and_balances(self):
         order,event,delivery=self.unknown()
         balance=Account.objects.get(user=self.user).free_sends_remaining

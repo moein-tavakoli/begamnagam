@@ -233,7 +233,7 @@ export function History() {
                 <span className="spinner" /> در حال دریافت پیام‌ها…
               </p>
             ) : messages.length > 0 ? (
-              <div className="message-list">
+              <div className="message-list" data-private-snapshot>
                 {messages.map((message) => (
                   <article key={message.id} className="history-message">
                     <div className="history-message-top">

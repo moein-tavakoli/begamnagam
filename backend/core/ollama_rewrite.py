@@ -125,8 +125,9 @@ def rewrite_message(cleaned_text, *, max_units, direct=False, message_tone=None,
     from .moderation import ModerationRejected
     try:
         validate_polite_body(candidate, max_units=max_units)
-    except ModerationRejected:
-        raise GapGPTRejected('candidate_rejected') from None
+    except ModerationRejected as exc:
+        reason = 'sexual_content' if str(exc) == 'sexual_content' else 'candidate_rejected'
+        raise GapGPTRejected(reason) from None
     checks = (*REVIEW_KEYS, 'tone_matched') if message_tone in {'firm', 'blunt', 'angry'} else REVIEW_KEYS
     schema = {'type': 'object', 'properties': {key: {'type': 'boolean'} for key in checks},
         'required': list(checks), 'additionalProperties': False}

@@ -9,13 +9,15 @@ import unicodedata
 
 from emoji import emoji_list
 
-from .moderation import ModerationRejected, moderate
+from .moderation import (
+    ModerationRejected, content_word_pattern as _word_pattern, moderate,
+    normalize_content_words as _normal, reject_sexual_content,
+)
 from .privacy import DIGITS
 
 
 MAX_DRAFT_CHARACTERS = 280
 _PERSIAN = re.compile(r'[\u0621-\u063a\u0641-\u064a\u067e\u0686\u0698\u06a9\u06af\u06cc]')
-_TRANSLATE = str.maketrans({'ي': 'ی', 'ى': 'ی', 'ك': 'ک', 'أ': 'ا', 'إ': 'ا', 'ٱ': 'ا', 'ة': 'ه'})
 
 
 def _replace_emoji(text, replacement):
@@ -52,25 +54,6 @@ def preserve_ending_punctuation(source, candidate):
         return candidate
     start, end = _ending_punctuation_span(candidate)
     return candidate[:start] + marks + candidate[end:]
-
-
-def _normal(text):
-    value = unicodedata.normalize('NFKC', text).translate(_TRANSLATE)
-    # Remove vowel marks, tatweel and invisible joiners before matching. Space
-    # and visible punctuation remain so unrelated words do not get joined.
-    value = ''.join(char for char in value if char != '\u0640'
-                    and unicodedata.category(char) not in {'Mn', 'Cf'})
-    return re.sub(r'\s+', ' ', value).strip()
-
-
-def _word_pattern(words, *, suffix=''):
-    # Optional separators catch "ا ح م ق" and "اح.مق" as well as the ordinary
-    # token; boundaries prevent English "class"/"Scunthorpe" false positives.
-    alternatives = []
-    for word in sorted(set(words), key=len, reverse=True):
-        letters = re.sub(r'\s+', '', _normal(word))
-        alternatives.append(r'[\W_]*'.join(re.escape(char) for char in letters))
-    return re.compile(r'(?<!\w)(?:' + '|'.join(alternatives) + ')' + suffix + r'(?!\w)', re.I)
 
 
 _INSULTS = _word_pattern([
@@ -143,6 +126,7 @@ def _check_intent(value):
     if (_CONTACT.search(value)
             or len(re.sub(r'\D', '', value.translate(DIGITS))) >= 5):
         raise ModerationRejected('contact_details')
+    reject_sexual_content(value)
     # The compact scan is only for longer dangerous phrases. Token matching
     # handles ordinary words without treating "پارکینگ" as an English insult.
     compact = re.sub(r'[\W_]', '', value)

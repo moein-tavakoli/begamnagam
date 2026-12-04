@@ -41,7 +41,7 @@ export function Profile() {
           <AuthGate purpose="برای دیدن پروفایلت، شمارهٔ خودت رو تأیید کن." />
         ) : (
           <>
-            <div className="profile-identity">
+            <div className="profile-identity" data-private-snapshot>
               <span className="profile-avatar"><Icon name="user" size={32} /></span>
               <div>
                 <h2>شمارهٔ تأییدشده</h2>
@@ -49,7 +49,7 @@ export function Profile() {
                 <span className="profile-verified"><Icon name="shield" size={15} /> حساب تأییدشده</span>
               </div>
             </div>
-            <dl className="profile-stats">
+            <dl className="profile-stats" data-private-snapshot>
               <div><dt>اعتبار بسته‌ها</dt><dd>{number.format(data.purchased_sends_remaining ?? 0)} <small>پیام{data.demo_mode ? " آزمایشی" : ""}</small></dd></div>
               <div><dt>ارسال باقی‌مانده</dt><dd>{data.unlimited_free_sends ? "رایگان نامحدود" : <>{number.format(data.free_sends_remaining ?? 0)} <small>از {number.format(data.free_sends_total ?? 3)}</small></>}</dd></div>
               <div><dt>جایزهٔ دعوت‌ها</dt><dd>{number.format(data.free_sends_earned_total ?? 0)} <small>ارسال</small></dd></div>

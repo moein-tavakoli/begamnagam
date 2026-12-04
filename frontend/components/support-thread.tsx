@@ -92,7 +92,7 @@ export function SupportThread({base,active,staff=false,onThread,onDirty,onFailur
     onLoadOlder:()=>void loadOlder(),onLatest:()=>{setAtBottom(true);if(viewport.current)viewport.current.scrollTop=viewport.current.scrollHeight;},
   });
   return <div className={styles.thread} data-update-blocked={draft || pending ? 'true':undefined}>
-    <div className={styles.stream} ref={viewport} tabIndex={0} role="log" aria-live="polite" aria-relevant="additions" aria-label="پیام‌های گفت‌وگو" onScroll={e=>{const el=e.currentTarget;setAtBottom(el.scrollHeight-el.scrollTop-el.clientHeight<72);}}>
+    <div className={styles.stream} ref={viewport} data-private-snapshot tabIndex={0} role="log" aria-live="polite" aria-relevant="additions" aria-label="پیام‌های گفت‌وگو" onScroll={e=>{const el=e.currentTarget;setAtBottom(el.scrollHeight-el.scrollTop-el.clientHeight<72);}}>
       {older && <button type="button" className={styles.older} disabled={loadingOlder} onClick={()=>void loadOlder()}>{loadingOlder?'در حال دریافت…':'پیام‌های قدیمی‌تر'}</button>}
       {!page && !error && !pollError && <p role="status" className={styles.loading}><span className="spinner"/> در حال دریافت گفت‌وگو…</p>}
       {page && !messages.length && <div className={styles.welcome}><span><Icon name="chat" size={28}/></span><h3>سلام، چطور می‌تونیم کمک کنیم؟</h3><p>سؤالت دربارهٔ ارسال پیام یا خرید بسته رو همین‌جا بنویس.</p></div>}

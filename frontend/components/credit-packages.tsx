@@ -194,7 +194,7 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
     </div>
     {!packageId && <aside className={styles.stack}>
       {data?.authenticated && <section className={styles.balance}><h2>موجودی پیام‌های تو</h2><div className={styles.balances}><p>ارسال رایگان<strong>{data.unlimited_free_sends ? "نامحدود" : fa.format(data.free_sends_remaining??0)}</strong></p><p>اعتبار بسته<strong>{fa.format(data.purchased_sends_remaining??0)}</strong></p></div></section>}
-      {purchases.length>0 && <details className={styles.history}><summary>خریدهای اخیر من</summary>{purchases.slice(0,12).map(item=>{
+      {purchases.length>0 && <details className={styles.history} data-private-snapshot><summary>خریدهای اخیر من</summary>{purchases.slice(0,12).map(item=>{
         const label = <>{item.name} · {fa.format(item.message_count)} پیام<span>{statuses[item.status]||'در حال بررسی'} · {toman(item.amount_toman)}</span></>;
         return item.payment_method==='card' ? <button type="button" disabled={busy} key={item.id} onClick={()=>setPurchase(item)}>{label}</button>
           : <Link key={item.id} href={paymentReceiptHref({ kind:'purchase', id:item.id })} prefetch={false}>{label}</Link>;
@@ -212,7 +212,7 @@ function PurchaseResult({purchase,demo,busy,onUpdate}:{purchase:CreditPurchase;d
   const channels=safeReceiptChannels(purchase.receipt_channels);
   async function copy(value:string,label:string){try{await navigator.clipboard.writeText(value);setCopied(label+' کپی شد.');}catch{setCopied('کپی خودکار انجام نشد؛ متن نمایش‌داده‌شده را انتخاب و کپی کن.');}}
   async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=new FormData(event.currentTarget);await onUpdate(purchase,'/receipt',{receipt_sent:form.get('receipt_sent')==='on',reference:String(form.get('reference')||'')});}
-  return <section className={`${styles.status} ${purchase.status==='credited'?styles.success:''}`} aria-label="وضعیت خرید" role="status" ref={resultRef} tabIndex={-1}>
+  return <section className={`${styles.status} ${purchase.status==='credited'?styles.success:''}`} data-private-snapshot aria-label="وضعیت خرید" role="status" ref={resultRef} tabIndex={-1}>
     <h2><Icon name={purchase.status==='credited'?'check':'clock'} size={22}/>{statuses[purchase.status]||'خرید نیازمند بررسی است'}</h2>
     <p>{purchase.name} · {fa.format(purchase.message_count)} پیام · <strong>{toman(purchase.amount_toman)}</strong></p>
     <p className={styles.muted}>شناسهٔ خرید: <bdi>{purchase.id}</bdi></p>

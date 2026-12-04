@@ -9,19 +9,46 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.16.2 — 2026-12-04 — Keep pages in place on tab return
+
+- Revalidate product and staff sessions in the background on tab return.
+  Keep the page, draft and staff dialog open when access is unchanged.
+- Conceal retained private records during access checks and discard them on
+  a session or message-visibility change. Verified in desktop and mobile
+  browser fixtures. This version is local.
+
+## 3.16.1 — 2026-12-04 — Reject sexual content in message drafts
+
+- Clarify the blunt tone and reject sexual language before rewriting and at
+  the final delivery check. Make the rule explicit in the generation and
+  independent review prompts used by both providers.
+- Verified with PostgreSQL and Redis and mocked model and SMS responses,
+  including a previously sealed message awaiting dispatch. This version is local.
+
+## 3.16.0 — 2026-12-04 — Remove uncertain SMS rows from management lists
+
+- Let staff remove an uncertain SMS from the regular management lists and find
+  it under a separate filter while reconciliation continues. Record the action
+  separately from delivery state and customer history.
+- Verified with PostgreSQL and Redis, frontend checks and desktop/mobile
+  browser fixtures. This version is local.
+
 ## 3.15.1 — 2026-12-04 — Remove public staff entry links
 
 - Remove the staff sign-in link from the shared footer and stop listing
   administrative paths in `robots.txt`.
 - Verified the public pages and direct staff sign-in on desktop and mobile,
-  and checked that staff pages still return `noindex`. This version is local.
+  and checked that staff pages still return `noindex`.
+- Deployed on 2026-12-04 with the Zibal badge from 3.15.0 after PR #20
+  passed CI. Preserved the existing PostgreSQL instance and applied no migrations.
+  [Deployment evidence](docs/deployments/ct115-3.15.1.json).
 
 ## 3.15.0 — 2026-12-04 — Zibal trust badge on desktop
 
 - Replace the payment placeholder next to Enamad with the official Zibal
   badge. Load its script at desktop widths and link to domain verification.
 - Verified badge placement, mobile exclusion and return navigation with the
-  provider's script and image in a browser fixture. This version is local.
+  provider's script and image in a browser fixture. Released in 3.15.1.
 
 ## 3.14.1 — 2026-12-04 — Orange home action in dark mode
 

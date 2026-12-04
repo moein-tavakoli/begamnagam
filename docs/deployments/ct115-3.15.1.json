@@ -1,0 +1,135 @@
+{
+  "version": "3.15.1",
+  "source_commit": "e64858a2582b9911c71791f58aa01bc63e2cfae2",
+  "deployed": true,
+  "verified_at_utc": "2026-12-04T10:34:47.774313+00:00",
+  "backend_image": "sha256:19104058ff93717628af4ace3bfa2606db00be4ee6e70a81c0ee8a8bff7926e7",
+  "frontend_image": "sha256:71b857aca9104a25314dcbf0da2fb090de0107ff318c8a44c91877e120bc6424",
+  "asset_bridge_image": "sha256:15dc95e407ec57d23ebd815e2bc90e685363822147750519e5114b1ae04bf4f9",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.15.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend2": {
+      "version": "3.15.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend3": {
+      "version": "3.15.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend4": {
+      "version": "3.15.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend5": {
+      "version": "3.15.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend6": {
+      "version": "3.15.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    }
+  },
+  "scoped_postgresql_tests": 97,
+  "frontend_tests": 152,
+  "migrations_applied": [],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "scheduled_backup_status": "success",
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "live_gift_settings_preserved": true,
+  "https": {
+    "version": "3.15.1",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": true,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "imported_local_database": false
+  },
+  "admin_support_sms_enabled": true,
+  "promotion": {
+    "pr": "https://github.com/moein-tavakoli/begamnagam/pull/20",
+    "head": "0f7b828343d3f610864f6615ee01b6e9e0fd1422",
+    "merge_commit": "e6c33a7b71d28a0f17d42b8567de805383ea801e",
+    "source_commit": "e64858a2582b9911c71791f58aa01bc63e2cfae2",
+    "same_tree_verified": true,
+    "pr_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47315776838",
+    "prod_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47316324649",
+    "checks": {
+      "backend": "success",
+      "compose": "success",
+      "frontend": "success"
+    },
+    "prod_checks": {
+      "frontend": "success",
+      "backend": "success",
+      "compose": "success"
+    }
+  },
+  "public_browser": {
+    "version": "3.15.1",
+    "pages": {
+      "375": {
+        "zibal_badge": false,
+        "zibal_script_requested": false,
+        "public_staff_links": 0
+      },
+      "1280": {
+        "zibal_badge": true,
+        "zibal_script_requested": true,
+        "public_staff_links": 0
+      }
+    },
+    "robots_lists_staff_paths": false,
+    "staff_sign_in_status": 200
+  }
+}

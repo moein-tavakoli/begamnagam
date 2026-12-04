@@ -7,7 +7,8 @@ from importlib import import_module
 from django.conf import settings
 from core.bot_conversations import reset_state
 from core.models import BotConversation, BotConversationEvent
-from core.models import MessageAttempt, Account, AbuseReport, ModerationAudit, OTPChallenge, Order, Preview, RecipientState, RecipientGrant, OperatorAudit, Invitation, InvitationSend, RewriteUsage, SupportMessage
+from core.models import MessageAttempt, Account, AbuseReport, ModerationAudit, OTPChallenge, Order, Preview, RecipientState, RecipientGrant, OperatorAudit, Invitation, InvitationSend, RewriteUsage, SupportMessage, ProductFunnelEvent
+from core.product_funnel import RETENTION_DAYS
 
 
 class Command(BaseCommand):
@@ -41,6 +42,9 @@ class Command(BaseCommand):
                     )
             accounts = Account.objects.filter(deletion_requested_at__lt=now-timedelta(days=30)).exclude(phone_cipher='')
             counts['accounts_redacted'] = accounts.count()
+            funnel_events = ProductFunnelEvent.objects.filter(Q(created_at__lt=now-timedelta(days=RETENTION_DAYS)) |
+                Q(account__deletion_requested_at__lt=now-timedelta(days=30)))
+            counts['product_funnel_events_deleted'] = funnel_events.count()
             reports = AbuseReport.objects.filter(Q(closed_at__lt=now-timedelta(days=180)) | Q(closed_at__isnull=True, created_at__lt=now-timedelta(days=180))).filter(Q(hold_until__isnull=True) | Q(hold_until__lte=now)).exclude(details='')
             counts['reports_redacted'] = reports.count()
             invitations = Invitation.objects.filter(created_at__lt=now-timedelta(days=90)).exclude(phone_cipher='').exclude(
@@ -85,6 +89,7 @@ class Command(BaseCommand):
                     # must never be reassigned to another recipient after expiry.
                     RecipientGrant.objects.filter(pk=expired.pk).update(recipient_hash='')
                 ModerationAudit.objects.filter(created_at__lt=now-timedelta(days=30)).delete()
+                funnel_events.delete()
                 RewriteUsage.objects.filter(created_at__lt=now-timedelta(days=90)).delete()
                 OperatorAudit.objects.filter(created_at__lt=now-timedelta(days=180)).delete()
                 # An active stop survives account/content cleanup, including forever

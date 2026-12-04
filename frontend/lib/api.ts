@@ -147,6 +147,8 @@ export async function api<T>(
     body?: unknown;
     idempotencyKey?: string;
     signal?: AbortSignal;
+    keepalive?: boolean;
+    referrerPolicy?: ReferrerPolicy;
     beforeSessionReset?: (result: T) => Promise<void>;
   } = {},
 ): Promise<T> {
@@ -172,6 +174,8 @@ export async function api<T>(
       method,
       credentials: "same-origin",
       cache: "no-store",
+      keepalive: options.keepalive,
+      referrerPolicy: options.referrerPolicy,
       headers,
       body:
         options.body === undefined ? undefined : JSON.stringify(canonicalInput(options.body)),
@@ -251,8 +255,9 @@ export function approvedPaymentRedirect(value: string, demo: boolean): string {
   throw new ApiError('نشانی درگاه معتبر نیست؛ از سابقه وضعیت را بررسی کن.', 'invalid_gateway');
 }
 
-export function openPaymentGateway(value: string, demo: boolean): void {
+export function openPaymentGateway(value: string, demo: boolean, beforeRedirect?: () => void): void {
   const url = approvedPaymentRedirect(value, demo);
+  beforeRedirect?.();
   if (new URL(url).hostname !== 'gateway.zibal.ir') {
     window.location.assign(url);
     return;

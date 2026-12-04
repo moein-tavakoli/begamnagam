@@ -459,6 +459,23 @@ class ConversionExposure(models.Model):
         indexes = [models.Index(fields=['experiment', 'environment', 'exposed_at'], name='conversion_exposure_cohort')]
 
 
+class ProductFunnelEvent(models.Model):
+    """First observation of a predefined web funnel stage for an account."""
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+    environment = models.CharField(max_length=8)
+    stage = models.CharField(max_length=24)
+    detail = models.CharField(max_length=24, blank=True)
+    cohort_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=['account', 'environment', 'cohort_at', 'stage', 'detail'],
+                                    name='unique_product_funnel_stage'),
+        ]
+
+
 class CreditPurchase(models.Model):
     from_measured_text_trial = models.BooleanField(default=False, db_default=False, editable=False)
     resume_preview = models.ForeignKey(Preview, on_delete=models.SET_NULL, null=True, blank=True,

@@ -9,6 +9,17 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.17.0 — 2026-12-04 — Measure first sends and package purchases
+
+- Measure visible forms, draft entry, preparation, validation errors and send clicks.
+- Measure package offer visibility and clicks for accounts without send credits,
+  then distinguish checkout actions, gateway handoff and credited packages.
+- Add a live-only aggregate report with complete observation windows for new signups
+  and accounts that have used three standard gifts. Retain the three-gift allowance.
+  [Measurement definitions and reporting](docs/product-funnel.fa.md)
+- Verified with PostgreSQL, frontend tests, TypeScript, and isolated desktop
+  and mobile browser journeys through package purchase.
+
 ## 3.16.2 — 2026-12-04 — Keep pages in place on tab return
 
 - Revalidate product and staff sessions in the background on tab return.

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api, ApiError, errorMessage, openPaymentGateway } from '@/lib/api';
+import { exhaustedFunnelSession, useProductFunnel } from '@/lib/product-funnel';
 import { creditReviewHref } from '@/lib/credit-purchases';
 import { toman } from '@/lib/format';
 import { receiptOutcome, type ReceiptTarget } from '@/lib/payment-receipt';
@@ -64,7 +65,8 @@ export function PaymentReceipt({ target }: { target: ReceiptTarget | null }) {
 
 function ReceiptDetails({ target: { kind, id }, demo }: { target: ReceiptTarget; demo: boolean }) {
   const destination = destinations[kind];
-  const { reload } = useApp();
+  const { data, reload } = useApp();
+  const record = useProductFunnel(kind === 'purchase' ? exhaustedFunnelSession(data) : undefined);
   const [receipt, setReceipt] = useState<ReceiptData>();
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(true);
@@ -146,7 +148,13 @@ function ReceiptDetails({ target: { kind, id }, demo }: { target: ReceiptTarget;
     <div className={styles.statusActions}>
       {(outcome === 'pending' || error) && <button className="button secondary" type="button" disabled={checking} onClick={() => refresh(value => value + 1)}>بررسی وضعیت</button>}
       {resumeUrl && <button className="button ghost" type="button" onClick={() => {
-        try { openPaymentGateway(resumeUrl, demo); } catch (failure) { setError(errorMessage(failure)); }
+        record('payment_clicked', 'gateway');
+        try {
+          openPaymentGateway(resumeUrl, demo, () => record('gateway_redirect'));
+        } catch (failure) {
+          record('payment_error', 'invalid_gateway');
+          setError(errorMessage(failure));
+        }
       }}>وجهی کسر نشده؛ ادامهٔ همین پرداخت</button>}
       {review && <Link prefetch={false} href={review} className="button primary">بازبینی و تأیید همین پیام</Link>}
       {kind === 'purchase' && outcome === 'success' && !review && <Link prefetch={false} href="/#compose" className="button primary">نوشتن پیام</Link>}

@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, errorMessage, type Preview } from '@/lib/api';
 import { latinDigits, normalizePhone, phoneInput, validPhone } from '@/lib/format';
 import { matchesTrialWording, trialWordChanges, type TrialWording } from '@/lib/text-trial';
+import { previewErrorDetail, useFunnelVisibility, useProductFunnel } from '@/lib/product-funnel';
 import { useApp } from './app-provider';
 import { AuthGate } from './auth-gate';
 import { Composer } from './composer';
@@ -66,7 +67,8 @@ function TrialComparison({ draft, trial }: { draft: string; trial: Trial }) {
 }
 
 function TrialForm({ initialDraft }: { initialDraft: string }) {
-  const { reload } = useApp();
+  const { data, reload } = useApp();
+  const record = useProductFunnel(data?.authenticated ? data.session_identity : undefined);
   const [draft, setDraft] = useState(initialDraft);
   const [wording, setWording] = useState<TrialWording>('rewrite');
   const [phrase, setPhrase] = useState('');
@@ -75,6 +77,8 @@ function TrialForm({ initialDraft }: { initialDraft: string }) {
   const [choosingRecipient, setChoosingRecipient] = useState(false);
   const [recipient, setRecipient] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
+  const draftLabel = useFunnelVisibility<HTMLLabelElement>(!trial && !!data?.authenticated,
+    record, 'form_opened');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
@@ -127,20 +131,26 @@ function TrialForm({ initialDraft }: { initialDraft: string }) {
     setFieldError('');
     setPhraseError('');
     if (!trial && draft.trim().length < 3) {
+      record('form_error', 'draft_short');
       setFieldError('منظورت را در حداقل ۳ حرف بنویس.');
       draftInput.current?.focus();
       return;
     }
     if (!trial && wording === 'phrase' && (!phrase.trim() || !latinDigits(draft).includes(latinDigits(phrase)))) {
+      record('form_error', 'invalid_phrase');
       setPhraseError('عبارت را عیناً از متن خودت وارد کن.');
       phraseInput.current?.focus();
       return;
     }
     if (trial && !validPhone(recipient)) {
+      record('form_error', 'invalid_recipient');
       setFieldError('شماره موبایل گیرنده را با ۰۹ و ۱۱ رقم وارد کن.');
       document.getElementById('quote-recipient')?.focus();
       return;
     }
+    record('form_opened');
+    record('draft_started');
+    record('preview_requested');
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -149,7 +159,10 @@ function TrialForm({ initialDraft }: { initialDraft: string }) {
         const bound = await api<Preview>(`/messages/text-trials/${trial.trial_id}/bind`, {
           method: 'POST', body: { recipient_phone: normalizePhone(recipient) }, signal: controller.signal,
         });
-        if (!controller.signal.aborted) setPreview(bound);
+        if (!controller.signal.aborted) {
+          record('preview_ready');
+          setPreview(bound);
+        }
       } else {
         const result = await api<Trial>('/messages/text-trials', {
           method: 'POST', signal: controller.signal, body: {
@@ -160,11 +173,16 @@ function TrialForm({ initialDraft }: { initialDraft: string }) {
         });
         if (controller.signal.aborted) return;
         if (!matchesTrialWording(wording, draft, phrase, result.reviewed_body)) {
+          record('form_error', 'review_rejected');
           setError('مقایسهٔ بدنهٔ تأییدشده با عبارت درخواستی ممکن نشد. دوباره بررسی کن.');
-        } else setTrial(result);
+        } else {
+          record('trial_preview_ready');
+          setTrial(result);
+        }
       }
     } catch (reason) {
       if (controller.signal.aborted) return;
+      record('form_error', previewErrorDetail(reason));
       setError(reason instanceof ApiError && reason.code === 'freeform_unavailable'
         ? 'بازنویسی متن دلخواه فعلاً در دسترس نیست. کمی بعد دوباره امتحان کن.' : errorMessage(reason));
       if (reason instanceof ApiError && reason.code === 'authentication_required') void reload();
@@ -181,12 +199,19 @@ function TrialForm({ initialDraft }: { initialDraft: string }) {
     <section className={styles.examples} aria-label="آزمایش متن پیام">
       <ErrorBox message={error} />
       {!trial ? <form onSubmit={submit} noValidate>
-        <label htmlFor="trial-text">متن خودت</label>
+        <label ref={draftLabel} htmlFor="trial-text">متن خودت</label>
         <textarea id="trial-text" ref={draftInput} value={draft} rows={4} maxLength={280} autoComplete="off"
           disabled={busy} aria-invalid={!!fieldError}
           onSelect={wording === 'phrase' ? copySelectionToPhrase : undefined}
           aria-describedby={fieldError ? 'trial-hint trial-text-error' : 'trial-hint'}
-          onChange={event => { setDraft(event.target.value); setFieldError(''); setPhraseError(''); setError(''); }} />
+          onChange={event => {
+            const value = event.target.value;
+            if (value.trim() && !draft.trim()) {
+              record('form_opened');
+              record('draft_started');
+            }
+            setDraft(value); setFieldError(''); setPhraseError(''); setError('');
+          }} />
         <p id="trial-hint" className={styles.note}>تا ۲۸۰ حرف بنویس. شمارهٔ تماس یا نشانی خصوصی وارد نکن.</p>
         {fieldError && <p id="trial-text-error" className="field-error" role="alert">{fieldError}</p>}
         <fieldset className={`${styles.choices} ${styles.wording}`} disabled={busy}>
@@ -221,7 +246,10 @@ function TrialForm({ initialDraft }: { initialDraft: string }) {
         <div className="form-actions">
           <button type="button" className="button ghost" disabled={busy} onClick={edit}>ویرایش متن اولیه</button>
           {trial.reviewed_body && <button type="button" className="button ghost" disabled={busy} onClick={editReviewedBody}>ویرایش بدنهٔ پیامک</button>}
-          {!choosingRecipient && <button type="button" className="button primary" onClick={() => setChoosingRecipient(true)}>ادامه برای ارسال همین پیام</button>}
+          {!choosingRecipient && <button type="button" className="button primary" onClick={() => {
+            record('recipient_step');
+            setChoosingRecipient(true);
+          }}>ادامه برای ارسال همین پیام</button>}
         </div>
         {choosingRecipient && <form onSubmit={submit} className={styles.recipient} noValidate>
           <RecipientPhoneField value={recipient} active disabled={busy} readOnly={false} error={fieldError}

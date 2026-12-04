@@ -10,6 +10,7 @@ import { useCheckoutPreviewId } from '@/lib/use-checkout-preview-id';
 import { checkoutPreviewId, creditCheckoutHref, creditPaymentMethods, creditReviewHref, purchaseIntentAfterResponse, type PurchaseIntent } from '@/lib/credit-purchases';
 import { openPurchase, receiptText, safeReceiptChannels } from '@/lib/manual-payments';
 import { paymentReceiptHref } from '@/lib/payment-receipt';
+import { exhaustedFunnelSession, useFunnelVisibility, useProductFunnel } from '@/lib/product-funnel';
 import { useApp } from './app-provider';
 import { AuthGate } from './auth-gate';
 import { ErrorBox, ServiceState } from './feedback';
@@ -30,7 +31,18 @@ function PreviewOffer({ previewId, preservePreview }: { previewId: string; prese
   const improved = data?.conversion_experiment?.inline_checkout ?? true;
   const starters = data?.message_packages?.filter(item => item.active && item.message_count === 3 && !item.experiment_only) ?? [];
   const starter = starters.find(item => item.price_toman === 10000) ?? starters[0];
-  const open = creditPaymentMethods(data).status === 'available';
+  const paymentStatus = creditPaymentMethods(data).status;
+  const open = paymentStatus === 'available';
+  const session = exhaustedFunnelSession(data);
+  const record = useProductFunnel(session);
+  const offerDetail = open ? 'preview_open' : 'preview_closed';
+  const offerLink = useFunnelVisibility<HTMLAnchorElement>(!!session && paymentStatus !== 'unknown',
+    record, 'offer_seen', offerDetail);
+  const showStarter = improved && open && !!starter;
+  function recordOfferClick(detail: 'starter' | 'packages') {
+    if (paymentStatus !== 'unknown') record('offer_seen', offerDetail);
+    record('offer_clicked', detail);
+  }
   const allPackages = improved || preservePreview ? creditCheckoutHref(previewId) : '/pricing';
   return <section className={styles.inline}>
     <ConversionExposure surface="preview" previewId={previewId}/>
@@ -38,10 +50,12 @@ function PreviewOffer({ previewId, preservePreview }: { previewId: string; prese
     {!open ? <p>خرید بسته فعلاً در دسترس نیست.</p> :
       improved ? <p>بعد از فعال‌شدن بسته، تا وقتی پیش‌نمایش معتبر است به همین متن برمی‌گردی. ارسال با تأیید خودت انجام می‌شود.</p> :
         <p>بسته‌های فعال را ببین و پس از خرید برای ارسال پیام برگرد.</p>}
-    {improved && open && starter && <Link className="button primary" prefetch={false} href={creditCheckoutHref(previewId, starter.id)}>
+    {showStarter && starter && <Link ref={offerLink} className="button primary" prefetch={false}
+      href={creditCheckoutHref(previewId, starter.id)} onClick={() => recordOfferClick('starter')}>
       خرید بستهٔ {fa.format(starter.message_count)} پیام · {toman(starter.price_toman)} <Icon name="arrow" size={18}/>
     </Link>}
-    <Link className={improved && open && starter ? "button ghost" : "button primary"} href={allPackages} prefetch={false}>
+    <Link ref={!showStarter ? offerLink : undefined} className={showStarter ? "button ghost" : "button primary"}
+      href={allPackages} prefetch={false} onClick={() => recordOfferClick('packages')}>
       {improved && open && starter ? 'بسته‌های دیگر' : improved ? 'مشاهدهٔ بسته‌های پیام' : 'انتخاب بستهٔ پیام'} <Icon name="arrow" size={18}/>
     </Link>
   </section>;
@@ -49,6 +63,9 @@ function PreviewOffer({ previewId, preservePreview }: { previewId: string; prese
 
 function CreditCheckout({ packageId }: { packageId: number | null }) {
   const {data,reload} = useApp();
+  const session = exhaustedFunnelSession(data);
+  const record = useProductFunnel(session);
+  const checkoutSummary = useFunnelVisibility<HTMLDivElement>(!!session, record, 'checkout_seen');
   const router = useRouter();
   const boundPreview = useCheckoutPreviewId();
   const pricingHref = creditCheckoutHref(boundPreview ?? '');
@@ -99,7 +116,9 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
   }
   async function buy(){
     if(!selectedPackage || !enabled || busy || !listReady || pending.length)return;
-    if(!consent){setConsentError(true);consentInput.current?.focus();return;}
+    record('checkout_seen');
+    record('payment_clicked', method);
+    if(!consent){record('payment_error', 'consent');setConsentError(true);consentInput.current?.focus();return;}
     const previewId = checkoutPreviewId(window.location.hash);
     setBusy(true);setError('');const current=++generation.current;
     intent.current ??= {packageId:selectedPackage.id,value:createIdempotencyKey()};
@@ -107,7 +126,7 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
       const result=await api<CreditPurchase>('/credit-purchases',{method:'POST',idempotencyKey:intent.current.value,body:{...(previewId && {resume_preview_id:previewId}),package_id:selectedPackage.id,package_revision:selectedPackage.revision,payment_method:method,wallet_consent:consent,wallet_terms_version:options?.wallet_terms_version}});
       if(current!==generation.current)return;
       accept(result);
-      if(result.redirect_url)openPaymentGateway(result.redirect_url,!!data?.demo_mode);
+      if(result.redirect_url)openPaymentGateway(result.redirect_url,!!data?.demo_mode, () => record('gateway_redirect'));
       else if(result.payment_method!=='card')router.replace(paymentReceiptHref({ kind:'purchase', id:result.id }));
       else await returnToReview(result);
     } catch (e) {
@@ -116,6 +135,12 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
         const invalidReview = !!previewId && e instanceof ApiError &&
           ['not_found', 'preview_expired', 'reply_unavailable', 'share_link_unavailable'].includes(e.code);
         const invalidAmount = e instanceof ApiError && e.code === 'invalid_amount';
+        const code = e instanceof ApiError ? e.code : undefined;
+        if (invalidReview) record('payment_error', 'preview_expired');
+        else if (code === 'package_changed' || code === 'payment_disabled' || code === 'payment_reconciliation' ||
+                 code === 'invalid_gateway' || code === 'request_timeout') record('payment_error', code);
+        else if (code === 'wallet_consent_required') record('payment_error', 'consent');
+        else record('payment_error', 'request_failed');
         setExpiredPreview(invalidReview);
         setUncertain(!invalidReview && !invalidAmount);
         if (invalidReview || invalidAmount) intent.current = null;
@@ -159,7 +184,7 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
       </section>}
       {selectedPackage && !pending.length && <section className={styles.panel}>
         <ConversionExposure surface="credits"/>
-        <div className={styles.checkoutSummary}>
+        <div ref={checkoutSummary} className={styles.checkoutSummary}>
           <div><h2>{selectedPackage.name}</h2><p>{fa.format(selectedPackage.message_count)} پیام</p></div>
           <strong>{toman(selectedPackage.price_toman)}</strong>
         </div>

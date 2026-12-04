@@ -1,0 +1,130 @@
+{
+  "version": "3.16.2",
+  "source_commit": "e5c789a1d71e1fa111a7bf770bf0407dae2146fd",
+  "deployed": true,
+  "verified_at_utc": "2026-12-04T11:05:21.695272+00:00",
+  "backend_image": "sha256:d1b2a3f4e6d06d00b511461213cc2febda21a046fac243ebbb14d57e2c09c0a6",
+  "frontend_image": "sha256:f0ccd2c39b54a0e3f6a7a3df0be86bf8ddcae62376431072e1f1bb04f89147ca",
+  "asset_bridge_image": "sha256:8a2c9181712d1861ff95a515e149637d19d6db65a782e63648515ba373bcc2be",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.16.2",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend2": {
+      "version": "3.16.2",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend3": {
+      "version": "3.16.2",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend4": {
+      "version": "3.16.2",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend5": {
+      "version": "3.16.2",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend6": {
+      "version": "3.16.2",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    }
+  },
+  "scoped_postgresql_tests": 148,
+  "frontend_tests": 153,
+  "migrations_applied": [
+    "core.0062_messagedelivery_staff_hidden_at"
+  ],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "scheduled_backup_status": "success",
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "live_gift_settings_preserved": true,
+  "https": {
+    "version": "3.16.2",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": true,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "existing_postgres_mount_preserved": true,
+    "imported_local_database": false
+  },
+  "admin_support_sms_enabled": true,
+  "promotion": {
+    "pr": "https://github.com/moein-tavakoli/begamnagam/pull/21",
+    "head": "23c40a03aac14f3c9ca21c4ffe3ad1f6f190444d",
+    "merge_commit": "828e69373cde0038b4d18f1500f90f5f33d5c5ba",
+    "source_commit": "e5c789a1d71e1fa111a7bf770bf0407dae2146fd",
+    "same_tree_verified": true,
+    "pr_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47320462446",
+    "prod_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47320930116",
+    "checks": {
+      "compose": "success",
+      "backend": "success",
+      "frontend": "success"
+    },
+    "prod_checks": {
+      "frontend": "success",
+      "compose": "success",
+      "backend": "success"
+    }
+  },
+  "public_browser": {
+    "version": "3.16.2",
+    "live_read_only_bootstrap": "PASS",
+    "session_fixture": "PASS",
+    "requests_on_resume": 1,
+    "composer_width": 375,
+    "management_width": 1280,
+    "verified_at_utc": "2026-12-04T11:05:42.619Z"
+  }
+}

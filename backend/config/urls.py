@@ -15,13 +15,14 @@ from core import kavenegar_settings, sms_template_settings, zibal_settings
 from core import manual_payment_views, support_views, provider_balances
 from core import personal_share
 from core import identity_consent, identity_settings
-from core import conversion_experiments, text_trials
+from core import conversion_experiments, product_funnel, text_trials
 
 handler404 = "core.views.not_found"
 handler500 = "core.views.server_error"
 
 urlpatterns = [
     path('api/v1/conversion-exposures', conversion_experiments.exposure),
+    path('api/v1/product-funnel/events', product_funnel.events),
     path('api/v1/manage/staff/catalog', staff_management.catalog),
     path('api/v1/manage/staff/roles', staff_management.role_list),
     path('api/v1/manage/staff/roles/<int:role_id>', staff_management.role_detail),

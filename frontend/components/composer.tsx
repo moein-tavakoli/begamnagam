@@ -31,6 +31,7 @@ import { ExampleFilters } from './example-filters';
 import { PaperDartButton, type PaperDartHandle } from './paper-dart-button';
 import { sendFeedback } from '@/lib/send-feedback';
 import { alternativeRequest, messageAlternatives, type MessageAlternative } from '@/lib/message-alternatives';
+import { previewErrorDetail, useFunnelVisibility, useProductFunnel } from '@/lib/product-funnel';
 
 const categoryIcons: Record<string, IconName> = {
   body: "drop",
@@ -68,6 +69,8 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
   sharedRecipient?: { token: string; maskedPhone: string };
 }) {
   const { data, reload } = useApp();
+  const funnelSession = data?.authenticated ? data.session_identity : undefined;
+  const record = useProductFunnel(funnelSession);
   const initialPreview = initialReview?.preview;
   const trialRecipient = initialReview?.source === "text-trial" ? initialReview.recipientPhone : undefined;
   const isReply = !!replyToken || !!initialPreview?.is_reply;
@@ -84,6 +87,8 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
   const messageTone = isReply && toneOptions.some(item => item.id === chosenTone) ? chosenTone : defaultTone;
   const [preview, setPreview] = useState<Preview | null>(initialPreview ?? null);
   const step = isReply ? (preview ? 1 : 0) : draftStep;
+  const draftField = useFunnelVisibility<HTMLTextAreaElement>(active && step === 0 && !!funnelSession,
+    record, 'form_opened');
   const activeStep = Math.min(step, stepLabels.length - 1);
   const [recipient, setRecipient] = useState(trialRecipient ?? "");
   const [consent, setConsent] = useState(false);
@@ -212,6 +217,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
     setFields({});
     const problem = draftProblem(text, category, data?.categories ?? [], freeformRewrite);
     if (problem) {
+      record('form_error', problem === 'too_short' ? 'draft_short' : 'draft_unavailable');
       setFields({ text: problem === "too_short"
         ? shortDraftMessage
         : isReply ? "بازبینی پاسخ موقتاً در دسترس نیست."
@@ -223,6 +229,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
       void makePreview();
       return;
     }
+    record('recipient_step');
     setDraftStep(1);
     setPreview(null);
     setConsent(false);
@@ -249,12 +256,14 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
     setFields({});
     if (!data?.authenticated) { setError("اول شماره خودت رو تأیید کن."); return; }
     if (needsPhone && !validPhone(recipient)) {
+      record('form_error', 'invalid_recipient');
       setFields({ recipient_phone: "شماره موبایل گیرنده را با ۰۹ و ۱۱ رقم وارد کن." });
       document.getElementById("quote-recipient")?.focus();
       return;
     }
     const alternative = alternatives.find(item => item.token === selectedAlternative);
     if (!alternative && text.trim().length < 3) {
+      record('form_error', 'draft_short');
       setFields({ text: shortDraftMessage });
       document.getElementById("message-text")?.focus();
       return;
@@ -262,6 +271,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
     previewInFlight.current = true;
     setBusy(true);
     setPreparingText(freeformRewrite && !alternative);
+    record('preview_requested');
     try {
       const destination = sharedRecipient ? { share_token: sharedRecipient.token } : { recipient_phone: normalizePhone(recipient) };
       const result = await api<Preview>("/messages/preview", {
@@ -272,11 +282,13 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
           : { category, text: text.trim(), ...destination,
               source_mode: freeformRewrite ? 'freeform' : 'suggestion', message_tone: messageTone },
       });
+      record('preview_ready');
       setPreview(result);
       setAlternatives([]); setSelectedAlternative(null);
       setConsent(false);
       idempotencyKey.current = "";
     } catch (error) {
+      record('form_error', previewErrorDetail(error));
       handleError(error);
     } finally {
       previewInFlight.current = false;
@@ -288,9 +300,11 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
   async function createOrder(event: React.FormEvent) {
     event.preventDefault();
     if (busy || orderInFlight.current) return;
+    record('send_clicked');
     setError("");
     setFields({});
     if (needsPhone && !validPhone(recipient)) {
+      record('form_error', 'invalid_recipient');
       setFields({
         recipient_phone: "شماره موبایل گیرنده را با ۰۹ و ۱۱ رقم وارد کن.",
       });
@@ -298,12 +312,14 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
       return;
     }
     if (!consent) {
+      record('form_error', 'consent');
       setFields({ consent: "برای ادامه، تأیید کن که هدف پیام کمک کردن است." });
       document.getElementById("respect-consent")?.focus();
       return;
     }
     if (!preview || !data?.authenticated) return;
     if (!order && Date.parse(preview.expires_at) <= Date.now()) {
+      record('form_error', 'preview_expired');
       setError(
         "مهلت پیش‌نمایش تمام شده. به مرحلهٔ قبل برگرد و متن نهایی را دوباره آماده کن.",
       );
@@ -334,6 +350,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
         currentOrder = await payOrder(currentOrder);
       await sendButton.current?.settle(sendFeedback(currentOrder.status));
     } catch (error) {
+      record('form_error', error instanceof ApiError && error.code === 'preview_expired' ? 'preview_expired' : 'send_request');
       await sendButton.current?.settle("uncertain");
       handleError(error);
     } finally {
@@ -427,11 +444,16 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
                   : "فعلاً می‌تونی از مثال‌های آماده استفاده کنی."}
               </p>
               <textarea
+                ref={draftField}
                 id="message-text"
                 aria-label="متن پیام"
                 value={text}
                 onChange={(event) => {
                   const value = event.target.value;
+                  if (value.trim() && !text.trim()) {
+                    record('form_opened');
+                    record('draft_started');
+                  }
                   setText(value);
                   if (!isReply) setCategory(draftTopicHint(category, value, data.categories));
                   setFields({});
@@ -477,6 +499,8 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
                       type="button"
                       disabled={busy}
                       onClick={() => {
+                        record('form_opened');
+                        record('draft_started');
                         setCategory(item.id);
                         setText(item.example);
                         setFields({});

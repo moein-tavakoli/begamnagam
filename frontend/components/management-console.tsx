@@ -53,6 +53,7 @@ import { ZibalSettings } from './zibal-settings';
 import { ManualPaymentSettings } from './manual-payment-settings';
 import { ManualPaymentDialog } from './manual-payment-dialog';
 import { PaymentReviewDialog } from './payment-review-dialog';
+import { DeliveryRecheckDialog } from './delivery-recheck-dialog';
 import { SupportInbox, useSupportBadge } from './support-inbox';
 import { PackageSettings } from './package-settings';
 import { ExampleSettings } from './example-settings';
@@ -180,6 +181,7 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
       {allowed&&(route.userId?<UserActivity key={`${route.userId}-${epoch}`} userId={route.userId} permissions={permissions} resources={session?.resources||[]} onFailure={failed}/>:active==='staff'?<ManagementStaff view={pathname.endsWith('/roles')?'roles':'employees'} onFailure={failed}/>:active==='changelog'?<ManagementChangelog onFailure={failed}/>:active==='examples'?<ExampleSettings onFailure={failed}/>:active==='support'?<SupportInbox onFailure={supportFailure} memory={supportMemory}/>:active==='dashboard'?<Dashboard key={`dashboard-${epoch}`} canOperate={permissions.includes('operate_safety')} onAction={setAction} onFailure={failed}/>:active==='limits'?<Limits canManageMonitoringAccess={permissions.includes('manage_monitoring_access')} canManageZibal={permissions.includes('manage_zibal_settings')} onFailure={failed}/>:active==='sms-template'?<SmsTemplateSettings onFailure={failed} memory={smsTemplateMemory} canManageKavenegarKey={permissions.includes('manage_kavenegar_key')}/>:active==='ai'?<AISettings onFailure={failed}/>:active==='manual-settings'?<ManualPaymentSettings onFailure={failed}/>:active==='packages'?<PackageSettings onFailure={failed}/>:active&&<Records key={`${active}-${epoch}`} resource={active} permissions={permissions} onAction={setAction} onFailure={failed}/>)}
       {children}
       {action && (action.paymentReview ? <PaymentReviewDialog action={{ ...action, paymentReview: action.paymentReview }} {...actionHandlers}/>
+        : action.deliverySource ? <DeliveryRecheckDialog action={action} {...actionHandlers}/>
         : ['grant_package','approve_card','reject_card'].includes(action.name) ? <ManualPaymentDialog action={action} {...actionHandlers}/>
         : <ActionDialog action={action} {...actionHandlers}/>)}
   </>;
@@ -431,7 +433,7 @@ function RowActions({ resource, row, permissions, onAction, tabIndex=0 }: { reso
         <MenuItem key="invitations" component={Link} href={managementUserHref(row.record_id, "invitations")} onClick={close}><ListItemIcon><ManagementIcon name="invitations"/></ListItemIcon>دعوت‌های کاربر</MenuItem>,
       ]}
       {actions.map(item => <MenuItem key={item.name} onClick={() => { close(); onAction(item); }}>
-        <ListItemIcon>{item.name === 'archive_unknown_outbox' ? <ArchiveOutlined/> : <SettingsOutlined/>}</ListItemIcon>
+        <ListItemIcon>{item.name === 'archive_unknown_outbox' ? <ArchiveOutlined/> : item.deliverySource ? <RefreshRounded/> : <SettingsOutlined/>}</ListItemIcon>
         {item.label}
       </MenuItem>)}
     </Menu>

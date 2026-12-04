@@ -241,6 +241,11 @@ def records(request, resource):
             from .queue_archive import archivable_outbox
             rows = rows.annotate(can_archive=Exists(archivable_outbox(timezone.now()).filter(pk=OuterRef('pk'))))
             fields.append('can_archive')
+        if resource in ('deliveries', 'outbox') and request.user.has_perm('core.operate_safety'):
+            from .delivery_review import SOURCE_FIELDS, reviewable_deliveries
+            eligible = reviewable_deliveries().filter(**{SOURCE_FIELDS[resource]: OuterRef('pk')})
+            rows = rows.annotate(can_recheck_delivery=Exists(eligible))
+            fields.append('can_recheck_delivery')
         can_review_payments = resource == 'payments' and request.user.has_perm('core.approve_manual_payments')
         if can_review_payments:
             fields += ['authority', 'wallet_topup_id']
@@ -414,6 +419,12 @@ def payment_review(request):
         raise APIError('forbidden', 'مجوز مشاهدهٔ پرداخت را ندارید.', 403)
     from .payment_review import review_payment
     return review_payment(request.user, body(request))
+
+
+@staff_api(['POST'], 'core.operate_safety')
+def delivery_review(request):
+    from .delivery_review import review_delivery
+    return review_delivery(request.user, body(request))
 
 
 @staff_api(["POST"], "core.view_abusereport", automatic_reason=True)

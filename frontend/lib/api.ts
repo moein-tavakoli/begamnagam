@@ -111,6 +111,7 @@ const requestTimeoutsMs = new Map([
   ['/messages/text-trials', 45_000],
   ['/manage/ai/test', 25_000],
   ['/manage/payments/review', 40_000],
+  ['/manage/deliveries/recheck', 20_000],
 ]);
 
 // randomUUID is unavailable on a phone opening a local HTTP LAN address.

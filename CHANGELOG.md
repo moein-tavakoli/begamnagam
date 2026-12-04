@@ -9,6 +9,16 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.14.0 — 2026-12-04 — Staff SMS delivery rechecks
+
+- Let authorized staff look up an uncertain SMS from the delivery and queue
+  lists. Show the provider identifiers and apply a confirmed result to the
+  original order without sending another message.
+- Allow an explicit recheck from the archive and keep inconclusive cases
+  archived. Log the operator's action.
+- Verified with PostgreSQL and Redis, frontend checks and isolated browser
+  fixtures at desktop and mobile widths. This version is local.
+
 ## 3.13.0 — 2026-12-04 — Staff payment reconciliation
 
 - Add gateway rechecks and review notes to pending and unknown payment rows.

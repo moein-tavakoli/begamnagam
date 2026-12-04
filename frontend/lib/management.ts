@@ -75,7 +75,7 @@ export type GatewayPaymentReview = {
   can_approve: boolean;
 };
 export type PaymentReviewOperation = 'recheck' | 'review' | 'approve';
-export type ManagementAction = { name: string; label: string; object_id: string; value?: boolean; manualPayment?: { amount_toman: number }; accountLimits?: { sender_daily_limit: number | null; rewrite_daily_limit: number | null }; paymentReview?: GatewayPaymentReview & { operation: PaymentReviewOperation } };
+export type ManagementAction = { name: string; label: string; object_id: string; value?: boolean; manualPayment?: { amount_toman: number }; accountLimits?: { sender_daily_limit: number | null; rewrite_daily_limit: number | null }; paymentReview?: GatewayPaymentReview & { operation: PaymentReviewOperation }; deliverySource?: 'deliveries' | 'outbox' };
 export function managementActions(resource: string, row: ManagementRow, permissions: string[]): ManagementAction[] {
   const actions: ManagementAction[] = [];
   const add = (name: string, label: string, value?: boolean) => actions.push({ name, label, object_id: row.record_id, value });
@@ -110,6 +110,9 @@ export function managementActions(resource: string, row: ManagementRow, permissi
     }
   }
   if (resource === "alerts" && permissions.includes("view_operations") && !row.acknowledged_by_id) add("ack_alert", "ثبت بررسی");
+  if ((resource === 'deliveries' || resource === 'outbox') && row.can_recheck_delivery === true && permissions.includes('operate_safety')) {
+    actions.push({ name: 'recheck_sms_delivery', label: 'استعلام مجدد از کاوه‌نگار', object_id: row.record_id, deliverySource: resource });
+  }
   if (resource === "outbox" && row.can_archive === true && permissions.includes("operate_safety")) {
     add("archive_unknown_outbox", "خروج از صف");
   }

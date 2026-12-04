@@ -22,6 +22,15 @@ test('payment actions use row capabilities and require financial approval permis
   assert.deepEqual(managementActions('payments', { ...row, gateway_review: undefined }, ['approve_manual_payments']), []);
 });
 
+test('unknown SMS actions query the same message and preserve the archive option', () => {
+  const row: ManagementRow = { record_id: 'sms1', can_recheck_delivery: true, can_archive: true };
+  assert.deepEqual(managementActions('deliveries', row, []), []);
+  const delivery = managementActions('deliveries', row, ['operate_safety']);
+  assert.deepEqual(delivery.map(action => [action.name, action.deliverySource]), [['recheck_sms_delivery', 'deliveries']]);
+  assert.deepEqual(managementActions('outbox', row, ['operate_safety']).map(action => action.name),
+    ['recheck_sms_delivery', 'archive_unknown_outbox']);
+});
+
 test("report viewing and triage stay separate and no order replay action is exposed", () => {
   const report: ManagementRow = { record_id: "case1", status: "open" };
   assert.deepEqual(managementActions("reports", report, []).map(action => action.name), ["review"]);

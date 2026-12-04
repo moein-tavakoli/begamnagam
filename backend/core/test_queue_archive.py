@@ -5,11 +5,12 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.db import transaction
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from . import test_live_sms as live
 from .models import Account, MessageDelivery, OperatorAudit, Order, Outbox, RecipientState
 from .provider_delivery import apply_result, reconcile_delivery, submit_delivery
+from .providers import ProviderUnknown
 from .providers.kavenegar import SMSResult
 from .queue_archive import archive_unknown_outbox
 from .safety import refresh_alerts, snapshot
@@ -118,3 +119,92 @@ class QueueArchiveTests(TestCase):
         order.refresh_from_db()
         delivery.refresh_from_db()
         self.assertEqual((order.status, delivery.status), ('unknown', 'unknown'))
+
+    def test_staff_can_recheck_same_message_without_resending_or_exposing_content(self):
+        order, event, delivery = self.unknown(days=1)
+        actor = get_user_model().objects.create_user('delivery-operator', is_staff=True)
+        actor.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='view_messagedelivery'))
+        staff = Client(enforce_csrf_checks=True)
+        staff.force_login(actor)
+        staff.get('/api/v1/manage/session')
+        headers = {'content_type': 'application/json', 'HTTP_X_CSRFTOKEN': staff.cookies['csrftoken'].value}
+        path = '/api/v1/manage/deliveries/recheck'
+        payload = {'source': 'deliveries', 'record_id': str(delivery.pk)}
+        self.assertNotIn('can_recheck_delivery', staff.post('/api/v1/manage/records/deliveries', {}, **headers).json()['rows'][0])
+        self.assertEqual(staff.post(path, payload, **headers).status_code, 403)
+        actor.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='operate_safety'))
+        self.assertEqual(staff.post(path, payload, content_type='application/json').status_code, 403)
+        self.assertTrue(staff.post('/api/v1/manage/records/deliveries', {}, **headers).json()['rows'][0]['can_recheck_delivery'])
+        self.assertEqual(staff.post(path, {'source': 'outbox', 'record_id': str(event.pk)}, **headers).status_code, 403)
+
+        with patch('core.provider_delivery.Kavenegar.status', return_value=SMSResult('delivered', '700')) as status, patch(
+                'core.provider_delivery.Kavenegar.submit') as send:
+            response = staff.post(path, payload, **headers)
+        self.assertEqual(response.status_code, 200, response.content)
+        status.assert_called_once_with(local_id=delivery.local_id, message_id='700')
+        send.assert_not_called()
+        self.assertEqual(response.json()['status'], 'delivered')
+        self.assertEqual(response.json()['lookup'], 'checked')
+        self.assertEqual(response.json()['local_id'], str(delivery.local_id))
+        self.assertNotIn(order.full_sms, str(response.json()))
+        order.refresh_from_db()
+        event.refresh_from_db()
+        self.assertEqual((order.status, event.state), ('delivered', 'sent'))
+        self.assertEqual(OperatorAudit.objects.get(action='recheck_sms_delivery').actor, actor)
+
+    def test_archived_unknown_message_can_be_checked_but_stays_archived_without_proof(self):
+        order, event, delivery = self.unknown()
+        archive_unknown_outbox(event.pk, 'پایان پیگیری در صف فعال')
+        staff = Client()
+        staff.force_login(get_user_model().objects.create_superuser('delivery-owner'))
+        path = '/api/v1/manage/deliveries/recheck'
+        payload = {'source': 'outbox', 'record_id': str(event.pk)}
+        self.assertTrue(staff.post('/api/v1/manage/records/outbox', {'status':'archived'}, content_type='application/json').json()['rows'][0]['can_recheck_delivery'])
+        balance = Account.objects.get(user=self.user).free_sends_remaining
+        with patch('core.provider_delivery.Kavenegar.status', side_effect=ProviderUnknown('unavailable')) as status, patch(
+                'core.provider_delivery.Kavenegar.submit') as send:
+            response = staff.post(path, payload, content_type='application/json')
+            repeat = staff.post(path, payload, content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.json()['status'], response.json()['lookup']), ('unknown', 'unavailable'))
+        self.assertEqual(repeat.json()['lookup'], 'recent')
+        status.assert_called_once()
+        send.assert_not_called()
+        event.refresh_from_db()
+        self.assertEqual(event.state, 'archived')
+        self.assertEqual(Account.objects.get(user=self.user).free_sends_remaining, balance)
+
+        MessageDelivery.objects.filter(pk=delivery.pk).update(checked_at=timezone.now() - timedelta(minutes=2))
+        with patch('core.provider_delivery.Kavenegar.status', return_value=SMSResult('failed', '700')):
+            response = staff.post(path, payload, content_type='application/json')
+        self.assertEqual(response.json()['status'], 'failed')
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'failed')
+        self.assertEqual(Account.objects.get(user=self.user).free_sends_remaining, balance + 1)
+
+    def test_staff_demo_session_cannot_recheck_a_live_delivery(self):
+        order, event, delivery = self.unknown()
+        staff = Client()
+        staff.force_login(get_user_model().objects.create_superuser('delivery-demo-owner'))
+        payload = {'source': 'deliveries', 'record_id': str(delivery.pk)}
+        with override_settings(DEMO_MODE=True), patch('core.provider_delivery.Kavenegar.status') as status:
+            rows = staff.post('/api/v1/manage/records/deliveries', {}, content_type='application/json').json()['rows']
+            self.assertFalse(rows[0]['can_recheck_delivery'])
+            response = staff.post('/api/v1/manage/deliveries/recheck', payload, content_type='application/json')
+        self.assertEqual(response.status_code, 409, response.content)
+        status.assert_not_called()
+
+    def test_late_lookup_cannot_overwrite_a_newer_claim(self):
+        order, event, delivery = self.unknown()
+        new_lease = timezone.now() + timedelta(minutes=2)
+
+        def claim_again(**kwargs):
+            MessageDelivery.objects.filter(pk=delivery.pk).update(lease_until=new_lease)
+            return SMSResult('delivered', '700')
+
+        with patch('core.provider_delivery.Kavenegar.status', side_effect=claim_again):
+            self.assertEqual(reconcile_delivery(delivery.pk, operator_recheck=True), 'checking')
+        delivery.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual((delivery.status, order.status), ('unknown', 'unknown'))
+        self.assertEqual(delivery.lease_until, new_lease)

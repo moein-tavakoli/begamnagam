@@ -186,49 +186,52 @@ def submit_delivery(event_id):
             apply_result(order, state, event, delivery, result)
 
 
-def reconcile_delivery(delivery_id):
+def reconcile_delivery(delivery_id, *, operator_recheck=False):
     meta = MessageDelivery.objects.filter(pk=delivery_id, provider='kavenegar').values('order_id').first()
     if not meta:
-        return
+        return 'closed'
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=meta['order_id'])
-        if Outbox.objects.filter(order=order, state='archived').exists():
-            return
+        event_state = Outbox.objects.filter(order=order).values_list('state', flat=True).first()
+        if not event_state or (event_state == 'archived' and not operator_recheck):
+            return 'closed'
         delivery = MessageDelivery.objects.select_for_update().get(pk=delivery_id)
-        if delivery.status not in {'accepted', 'submitting', 'unknown'} or (delivery.lease_until and delivery.lease_until > timezone.now()):
-            return
-        if delivery.checked_at and delivery.checked_at > timezone.now() - timedelta(seconds=30):
-            return
-        delivery.lease_until = timezone.now() + timedelta(seconds=30)
+        eligible = {'unknown'} if operator_recheck else {'accepted', 'submitting', 'unknown'}
+        if delivery.status not in eligible:
+            return 'closed'
+        now = timezone.now()
+        if delivery.lease_until and delivery.lease_until > now:
+            return 'checking'
+        if delivery.checked_at and delivery.checked_at > now - timedelta(seconds=30):
+            return 'recent'
+        claim = now + timedelta(seconds=30)
+        delivery.lease_until = claim
         delivery.save(update_fields=['lease_until'])
         local_id, reference = delivery.local_id, delivery.provider_reference
     try:
         result = Kavenegar().status(local_id=local_id, message_id=reference)
     except (ProviderUnknown, ProviderRejected, ProviderDisabled):
-        MessageDelivery.objects.filter(pk=delivery_id).update(lease_until=None, checked_at=timezone.now())
-        if delivery.created_at < timezone.now() - timedelta(hours=24):
-            with transaction.atomic():
-                locked = Order.objects.select_for_update().get(pk=meta['order_id'])
-                payment = locked.payment_attempts.filter(applied_to_order=True).first()
-                if payment: request_refund(payment, 'unknown_deadline')
-                elif locked.payment_method == 'wallet':
-                    from .wallet import return_order
-                    return_order(locked, 'unknown_deadline')
-        return
+        result = None
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=meta['order_id'])
-        state = RecipientState.objects.select_for_update().get(phone_hash=order.recipient_hash)
+        state = RecipientState.objects.select_for_update().get(phone_hash=order.recipient_hash) if result else None
         event = Outbox.objects.select_for_update().get(order=order)
         delivery = MessageDelivery.objects.select_for_update().get(pk=delivery_id)
-        if delivery.status == 'delivered':
-            return
-        apply_result(order, state, event, delivery, result)
-        # A missing/aged provider record is never proof of no submission. After24h
-        # compensate the buyer but retain reconciliation and never resend.
-        if result.status == 'unknown' and delivery.created_at < timezone.now() - timedelta(hours=24):
+        if delivery.lease_until != claim or delivery.status not in eligible:
+            return 'checking' if delivery.lease_until and delivery.lease_until > timezone.now() else 'closed'
+        if result:
+            apply_result(order, state, event, delivery, result)
+        else:
+            delivery.lease_until = None
+            delivery.checked_at = timezone.now()
+            delivery.save(update_fields=['lease_until', 'checked_at'])
+        uncertain = result is None or result.status == 'unknown'
+        # Preserve the payout policy for live queue items with inconclusive results.
+        if uncertain and event.state != 'archived' and delivery.created_at < timezone.now() - timedelta(hours=24):
             payment = order.payment_attempts.filter(applied_to_order=True).first()
             if payment:
                 request_refund(payment, 'unknown_deadline')
             elif order.payment_method == 'wallet':
                 from .wallet import return_order
                 return_order(order, 'unknown_deadline')
+        return 'unavailable' if uncertain else 'checked'

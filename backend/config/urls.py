@@ -79,6 +79,7 @@ urlpatterns = [
     path("api/v1/manage/request-limits/<slug:scope>", management.request_limits),
     path("api/v1/manage/actions", management.action),
     path("api/v1/manage/payments/review", management.payment_review),
+    path("api/v1/manage/deliveries/recheck", management.delivery_review),
     path("api/v1/manage/reports/<uuid:report_id>/review", management.review_report),
     path("api/v1/manage/orders/<uuid:order_id>/texts", management.review_message),
     path("admin/", admin.site.urls),

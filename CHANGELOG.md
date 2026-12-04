@@ -13,7 +13,12 @@ Historical release reports below contain deployment evidence and limitations.
 
 - Use the same orange as checkout for the home page's send-SMS action in dark mode.
 - Verified theme switching, contrast and keyboard entry to the composer on desktop
-  and mobile. This version is local.
+  and mobile.
+- Deployed on 2026-12-04 after PR #19 passed CI, including the changes since
+  3.10.0. Verified all six frontends, the live checkout configuration, the
+  separate payment receipt, and both home page themes on desktop and mobile.
+  Preserved the existing PostgreSQL instance and applied no migrations.
+  [Deployment evidence](docs/deployments/ct115-3.14.1.json).
 
 ## 3.14.0 — 2026-12-04 — Staff SMS delivery rechecks
 

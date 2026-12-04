@@ -124,7 +124,7 @@ export function HomeFlow() {
             <Link href="/invitations" prefetch={false}>دعوت دوستان</Link>
           </div>
         </div>
-        <div className="hero-art"><LetterFlight active={!composing} /><HomeTrustMarks /></div>
+        <div className="hero-art"><LetterFlight active={!composing} /><HomeTrustMarks active={!composing} /></div>
         <HomeLogout />
         <AppVersion />
       </section>

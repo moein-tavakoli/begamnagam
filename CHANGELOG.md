@@ -9,6 +9,13 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.15.0 — 2026-12-04 — Zibal trust badge on desktop
+
+- Replace the payment placeholder next to Enamad with the official Zibal
+  badge. Load its script at desktop widths and link to domain verification.
+- Verified badge placement, mobile exclusion and return navigation with the
+  provider's script and image in a browser fixture. This version is local.
+
 ## 3.14.1 — 2026-12-04 — Orange home action in dark mode
 
 - Use the same orange as checkout for the home page's send-SMS action in dark mode.

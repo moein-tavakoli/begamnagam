@@ -152,13 +152,18 @@ test("private page metadata cannot emit a public canonical or social preview", (
   }
 });
 
-test("robots allows HTML crawlers to read noindex while excluding administrative and API routes", () => {
+test("robots allows HTML crawlers to read noindex without publishing staff routes", () => {
   for (const environment of [{}, publicEnvironment]) {
     const robots = robotsRules(environment);
     assert.ok(Array.isArray(robots.rules));
     const generic = robots.rules.find(rule => rule.userAgent === "*")!;
     assert.equal(generic.allow, "/");
-    assert.deepEqual(generic.disallow, ["/api/", "/admin/", "/manage", "/static/admin/"]);
+    assert.deepEqual(generic.disallow, ["/api/"]);
+    for (const rule of robots.rules) {
+      for (const path of [rule.allow, rule.disallow].flat()) {
+        assert.ok(!/^\/(?:manage|admin|static\/admin)(?:[/?$]|$)/.test(path ?? ""), path);
+      }
+    }
     for (const path of ["/history", "/preferences", "/r"]) {
       assert.ok(!(generic.disallow as string[]).some(prefix => path.startsWith(prefix)));
     }
@@ -315,7 +320,7 @@ test("JSON-LD serialization cannot close its script element and preserves Persia
 test("private, administrative and offline HTTP responses are protected against indexing", async () => {
   assert.ok(config.headers);
   const rules = await config.headers();
-  for (const source of ["/r", "/r/:path*", "/credits", "/credits/review", "/try-message", "/profile", "/profile/share", "/send", "/history", "/invitations", "/preferences", "/api/:path*", "/admin/:path*", "/offline.html"]) {
+  for (const source of ["/r", "/r/:path*", "/credits", "/credits/review", "/try-message", "/profile", "/profile/share", "/send", "/history", "/invitations", "/preferences", "/manage/:path*", "/api/:path*", "/admin/:path*", "/offline.html"]) {
     const headers = rules.filter(rule => rule.source === source).flatMap(rule => rule.headers);
     const robots = headers.find(header => header.key.toLowerCase() === "x-robots-tag");
     assert.ok(robots, source);

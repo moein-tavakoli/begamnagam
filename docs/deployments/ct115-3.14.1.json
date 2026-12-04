@@ -1,0 +1,134 @@
+{
+  "version": "3.14.1",
+  "source_commit": "a947fdcbff90cd1ecfc50c02f7fd0a471cade5df",
+  "deployed": true,
+  "verified_at_utc": "2026-12-04T10:04:44.989943+00:00",
+  "backend_image": "sha256:90e8d501671fcedf0fa129c1f06aec99b8550e488bc6e5c636b475b12ab29fe1",
+  "frontend_image": "sha256:26743e4e014d87e5453f8c1bf0e482fafaa16d9e8256f5b5086e598cfd6dfed0",
+  "asset_bridge_image": "sha256:dde02c1a4d73a9add17e46a16291d19ae21247a97486a439bb1b7de6c453d36c",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.14.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend2": {
+      "version": "3.14.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend3": {
+      "version": "3.14.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend4": {
+      "version": "3.14.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend5": {
+      "version": "3.14.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    },
+    "frontend6": {
+      "version": "3.14.1",
+      "assets_verified": 32,
+      "recipient_routes": "PASS"
+    }
+  },
+  "scoped_postgresql_tests": 97,
+  "frontend_tests": 152,
+  "migrations_applied": [],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "scheduled_backup_status": "success",
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "live_gift_settings_preserved": true,
+  "https": {
+    "version": "3.14.1",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": true,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "imported_local_database": false
+  },
+  "admin_support_sms_enabled": true,
+  "promotion": {
+    "pr": "https://github.com/moein-tavakoli/begamnagam/pull/19",
+    "head": "97e92bc3692d17aaa5dcdd9966d0715a2567672d",
+    "merge_commit": "9fcb8c84d9c04a2c221ca6ba64fc5053b4da74ca",
+    "source_commit": "a947fdcbff90cd1ecfc50c02f7fd0a471cade5df",
+    "same_tree_verified": true,
+    "pr_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47310966423",
+    "prod_ci_run": "https://github.com/moein-tavakoli/begamnagam/actions/runs/47311489597",
+    "checks": {
+      "frontend": "success",
+      "backend": "success",
+      "compose": "success"
+    },
+    "prod_checks": {
+      "backend": "success",
+      "compose": "success",
+      "frontend": "success"
+    }
+  },
+  "public_browser": {
+    "version": "3.14.1",
+    "theme": {
+      "375": {
+        "dark_background": "#ffb55c",
+        "light_background": "#201c29"
+      },
+      "1280": {
+        "dark_background": "#ffb55c",
+        "light_background": "#201c29"
+      }
+    },
+    "receipt_page": 200,
+    "unmatched_bank_return": 302,
+    "anonymous_payment_settings": 401
+  }
+}

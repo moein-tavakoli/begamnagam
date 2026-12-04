@@ -83,7 +83,6 @@ export function Footer() {
           <Link href="/privacy">حریم خصوصی و قوانین</Link>
           <Link href="/help">راهنمای استفاده</Link>
           <Link href="/links">شبکه‌های اجتماعی</Link>
-          <Link href="/manage" prefetch={false} rel="nofollow">ورود مدیر سیستم</Link>
         </nav>
       </div>
       <div className="wrap footer-bottom">

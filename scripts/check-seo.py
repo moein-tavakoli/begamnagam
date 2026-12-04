@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 
 PUBLIC = ("/", "/help", "/privacy", "/links", "/pricing", "/about")
 PRIVATE = ("/profile", "/history", "/invitations", "/preferences", "/r", "/manage", "/credits", "/wallet")
+STAFF_PATH = re.compile(r"^/(?:manage|admin|static/admin)(?:[/?$]|$)")
 SHARE_CRAWLERS = ("TelegramBot", "WhatsApp/2.24", "facebookexternalhit/1.1", "Twitterbot/1.0",
                   "LinkedInBot/1.0", "Slackbot-LinkExpanding 1.0", "Discordbot/2.0")
 AI_CRAWLERS = ("OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User")
@@ -31,6 +32,7 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.meta = defaultdict(list)
         self.links = defaultdict(list)
+        self.anchor_paths = []
         self.jsonld = []
         self.details = defaultdict(str)
         self.title = ""
@@ -62,6 +64,8 @@ class Page(HTMLParser):
             self.meta[attrs.get("name", attrs.get("property"))].append(attrs.get("content", ""))
         if tag == "link" and self.head:
             self.links[attrs.get("rel")].append(attrs.get("href"))
+        if tag == "a" and attrs.get("href"):
+            self.anchor_paths.append(urllib.parse.urlsplit(attrs["href"]).path)
         if tag == "script":
             self.script_type, self.script = attrs.get("type", ""), ""
         if tag == "details":
@@ -152,6 +156,7 @@ def main():
         baseline_text, baseline_graph = None, None
         for agent in ("BegamNagam-SEO-Check/1.0", *CRAWLERS):
             page, headers = page_at(path + "?utm_source=seo-check", agent=agent)
+            assert not any(STAFF_PATH.match(target) for target in page.anchor_paths), (path, agent)
             # Next normalizes the root canonical to the bare origin in HTML.
             canonical = args.canonical_origin if path == "/" else expected
             assert page.links["canonical"] == [canonical], (path, agent)
@@ -262,7 +267,7 @@ def main():
     assert urls == ([args.canonical_origin + path for path in PUBLIC] if args.expect_indexable else [])
     robots, _ = get("/robots.txt")
     robots = robots.decode()
-    assert "Allow: /" in robots and "Disallow: /api/" in robots and "Disallow: /admin/" in robots
+    assert "Allow: /" in robots and "Disallow: /api/" in robots
     assert ("Sitemap: " + args.canonical_origin + "/sitemap.xml" in robots) == args.expect_indexable
     # Check the actual emitted per-agent blocks, including private directives.
     groups, current, directives = {}, [], []
@@ -274,13 +279,17 @@ def main():
         else:
             name, _, value = line.partition(":")
             if name.lower() == "user-agent": current.append(value.strip())
-            elif name.lower() in {"allow", "disallow"}: directives.append((name.lower(), value.strip()))
+            elif name.lower() in {"allow", "disallow"}:
+                target = value.strip()
+                assert not STAFF_PATH.match(target), target
+                directives.append((name.lower(), target))
     for agent in AI_CRAWLERS:
         rules = groups[agent.lower()]
         if args.expect_indexable:
             assert ("allow", "/") in rules
-            for path in (*PRIVATE, "/api/", "/admin/", "/r/"):
-                assert ("disallow", "/r$" if path == "/r" else path) in rules, (agent, path)
+            for path in (*PRIVATE, "/api/", "/r/"):
+                if not STAFF_PATH.match(path):
+                    assert ("disallow", "/r$" if path == "/r" else path) in rules, (agent, path)
         else:
             assert ("disallow", "/") in rules and ("allow", "/") not in rules
     for agent in TRAINING_CRAWLERS:

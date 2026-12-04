@@ -92,6 +92,8 @@ def reconcile_outbox():
     for invitation_id in Invitation.objects.filter(registered_at__isnull=False, reward_awarded_at__isnull=True,
             inviter__account__deletion_requested_at__isnull=True).order_by('registered_at').values_list('pk', flat=True)[:100]:
         reward_registration(invitation_id)
+    from .support_notification import publish_due
+    publish_due()
 
 
 @shared_task(ignore_result=True)
@@ -157,6 +159,8 @@ def reconcile_providers():
     invitations = InvitationSend.objects.filter(provider='kavenegar', status__in=['submitting', 'unknown', 'accepted'])
     for send_id in due_reconciliation_ids(invitations, now=timezone.now(), cooldown=timedelta(minutes=5)):
         reconcile(send_id)
+    from .support_notification import reconcile_due
+    reconcile_due()
 
 
 @shared_task(ignore_result=True)
@@ -169,3 +173,9 @@ def verify_provider_payment(attempt_id):
 def deliver_invitation(send_id):
     from .invitation_delivery import submit
     submit(send_id)
+
+
+@shared_task(ignore_result=True)
+def deliver_support_reply(notice_id):
+    from .support_notification import submit
+    submit(notice_id)

@@ -9,6 +9,17 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.10.0 — 2026-12-04 — Public Zibal checkout and support reply notices
+
+- Open Zibal checkout to verified accounts in the approved public profile.
+  Preserve the existing gift policy and keep support notice costs in a
+  separate SMS budget. Public checkout has no daily cap.
+- Queue one fixed-text SMS notice per new support reply. Respect recipient
+  opt-outs and use provider lookup to reconcile uncertain submissions.
+- Validated with isolated backend and frontend checks and mocked providers.
+  Local version. [Activation](docs/wallet.fa.md#پرداخت-عمومی-زیبال-کنار-ارسال-هدیه)
+  and [support notifications](docs/support-chat.fa.md).
+
 ## 3.9.0 — 2026-12-03 — Add Zibal payments
 
 - Connect Zibal to credit-package purchases and wallet top-ups. Grant credit

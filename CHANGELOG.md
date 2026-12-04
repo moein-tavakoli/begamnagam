@@ -9,6 +9,15 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.13.0 — 2026-12-04 — Staff payment reconciliation
+
+- Add gateway rechecks and review notes to pending and unknown payment rows.
+- Let staff with financial approval and payment-view permission reconcile a
+  package or wallet payment after matching the amount and bank reference with
+  the gateway. Keep the financial records and operator audit in one transaction.
+- Verified with PostgreSQL and Redis, frontend checks and an isolated browser
+  fixture on desktop and mobile. This version is local.
+
 ## 3.12.0 — 2026-12-04 — Payment receipts and streamlined checkout
 
 - Normalize numeric bank references that Zibal returns as strings. Final settlement

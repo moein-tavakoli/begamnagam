@@ -67,7 +67,15 @@ export function managementDate(value: unknown): string {
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("fa-IR", { dateStyle: "short", ...(String(value).length > 10 ? { timeStyle: "short" as const } : {}), timeZone: "Asia/Tehran" }).format(date);
 }
-export type ManagementAction = { name: string; label: string; object_id: string; value?: boolean; manualPayment?: { amount_toman: number }; accountLimits?: { sender_daily_limit: number | null; rewrite_daily_limit: number | null } };
+export type GatewayPaymentReview = {
+  provider: string;
+  amount_toman: number;
+  authority: string;
+  can_recheck: boolean;
+  can_approve: boolean;
+};
+export type PaymentReviewOperation = 'recheck' | 'review' | 'approve';
+export type ManagementAction = { name: string; label: string; object_id: string; value?: boolean; manualPayment?: { amount_toman: number }; accountLimits?: { sender_daily_limit: number | null; rewrite_daily_limit: number | null }; paymentReview?: GatewayPaymentReview & { operation: PaymentReviewOperation } };
 export function managementActions(resource: string, row: ManagementRow, permissions: string[]): ManagementAction[] {
   const actions: ManagementAction[] = [];
   const add = (name: string, label: string, value?: boolean) => actions.push({ name, label, object_id: row.record_id, value });
@@ -83,6 +91,15 @@ export function managementActions(resource: string, row: ManagementRow, permissi
   if (resource === 'manual-payments' && permissions.includes('approve_manual_payments') && ['awaiting_transfer','awaiting_review'].includes(String(row.status))) {
     actions.push({name:'approve_card',label:'تأیید و فعال‌سازی بسته',object_id:row.record_id,manualPayment:{amount_toman:Number(row.purchase__amount_toman)}});
     add('reject_card','رد رسید');
+  }
+  if (resource === 'payments' && permissions.includes('approve_manual_payments') && row.gateway_review) {
+    const review = row.gateway_review as GatewayPaymentReview;
+    const addReview = (name: string, label: string, operation: PaymentReviewOperation) => {
+      actions.push({ name, label, object_id: row.record_id, paymentReview: { ...review, operation } });
+    };
+    if (review.can_recheck) addReview('recheck_gateway_payment', 'بررسی مجدد با درگاه', 'recheck');
+    addReview('review_gateway_payment', 'ثبت بررسی دستی', 'review');
+    if (review.can_approve) addReview('approve_gateway_payment', 'تأیید مستند پرداخت', 'approve');
   }
   if (resource === "orders" && permissions.includes("view_private_message_text")) add("message_texts", "مشاهدهٔ متن‌ها");
   if (resource === "reports") {

@@ -3,7 +3,8 @@ import uuid
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import connection
+from django.contrib.auth.models import Permission
+from django.db import IntegrityError, connection
 from django.test import Client, TestCase, override_settings
 
 from . import tests as fixture
@@ -14,6 +15,7 @@ from .provider_services import verify_payment
 
 CONFIG = '/api/v1/manage/zibal-settings'
 CALLBACK = '/api/v1/payments/return/zibal'
+REVIEW = '/manage/payments/review'
 MERCHANT = 'Synthetic_Zibal_Merchant'
 TRACK = 15966442233311
 
@@ -80,6 +82,153 @@ class ZibalCheckoutTests(TestCase):
     def proof(self, attempt, **overrides):
         return {'result': 100, 'status': 1, 'refNumber': 82751,
                 'amount': attempt.amount_toman * 10, 'orderId': str(attempt.request_key), **overrides}
+
+    def review_payment(self, attempt, operation, staff=None, **extra):
+        return self.post(REVIEW, {'payment_id': str(attempt.pk), 'operation': operation, **extra}, staff)
+
+    def finance_client(self):
+        staff = get_user_model().objects.create_user('payment-finance', is_staff=True)
+        staff.user_permissions.add(*Permission.objects.filter(content_type__app_label='core',
+            codename__in=['view_paymentattempt', 'approve_manual_payments']))
+        client = Client()
+        client.force_login(staff)
+        return client
+
+    def unknown_topup(self):
+        self.create_settings()
+        with patch('core.providers.zibal.post', return_value={'result': 100, 'trackId': TRACK}):
+            self.assertEqual(self.topup().status_code, 200)
+        attempt = PaymentAttempt.objects.get()
+        PaymentAttempt.objects.filter(pk=attempt.pk).update(status='unknown')
+        attempt.refresh_from_db()
+        return attempt
+
+    def test_staff_can_recheck_only_the_selected_existing_payment(self):
+        attempt = self.unknown_topup()
+        staff = self.finance_client()
+        viewer = get_user_model().objects.create_user('payment-viewer', is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='view_paymentattempt'))
+        observer = Client()
+        observer.force_login(viewer)
+        row = self.post('/manage/records/payments', {}, staff).json()['rows'][0]
+        self.assertTrue(row['gateway_review']['can_recheck'])
+        self.assertEqual(row['gateway_review']['authority'], str(TRACK))
+        viewer_row = self.post('/manage/records/payments', {}, observer).json()['rows'][0]
+        self.assertNotIn('gateway_review', viewer_row)
+        self.assertNotIn('authority', viewer_row)
+        with patch('core.providers.zibal.post', return_value=self.proof(attempt, refNumber='82751')) as provider:
+            self.assertEqual(self.review_payment(attempt, 'recheck').status_code, 403)
+            self.assertEqual(self.review_payment(attempt, 'recheck', observer).status_code, 403)
+            provider.assert_not_called()
+            result = self.review_payment(attempt, 'recheck', staff)
+            self.assertEqual(result.status_code, 200, result.content)
+            self.assertEqual(result.json()['status'], 'verified')
+            self.assertEqual(result.json()['payment_reference'], '82751')
+            self.assertEqual(self.review_payment(attempt, 'recheck', staff).json()['status'], 'verified')
+        self.assertEqual([call.args[1] for call in provider.call_args_list], ['/v1/verify'])
+        self.assertEqual(WalletEntry.objects.filter(topup=attempt.wallet_topup).count(), 1)
+        self.assertEqual(OperatorAudit.objects.filter(action='recheck_gateway_payment', object_id=attempt.pk).count(), 1)
+
+    def test_manual_approval_uses_exact_inquiry_proof_and_credits_the_package_once(self):
+        self.create_settings()
+        package = MessagePackage.objects.create(name='بستهٔ بررسی', message_count=3, price_toman=20000, active=True)
+        with patch('core.providers.zibal.post', return_value={'result': 100, 'trackId': TRACK}):
+            purchase = self.post('/credit-purchases', {'package_id': package.pk, 'package_revision': package.revision,
+                'wallet_consent': True, 'wallet_terms_version': WALLET_TERMS_VERSION}, HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+        self.assertEqual(purchase.status_code, 200, purchase.content)
+        staff = self.finance_client()
+        attempt = PaymentAttempt.objects.get()
+        proof = {'amount_toman': 20000, 'bank_reference': '۰۸۲۷۵۱', 'reason': 'تطبیق با گزارش پذیرنده'}
+        with patch('core.providers.zibal.post', return_value=self.proof(attempt, refNumber='82751')) as provider:
+            mismatched = self.review_payment(attempt, 'approve', staff, **{**proof, 'amount_toman': 10000})
+            self.assertEqual(mismatched.status_code, 409, mismatched.content)
+            provider.assert_not_called()
+            mismatched = self.review_payment(attempt, 'approve', staff, **{**proof, 'bank_reference': '82752'})
+            self.assertEqual(mismatched.status_code, 409, mismatched.content)
+            self.assertFalse(CreditEntry.objects.exists())
+            approved = self.review_payment(attempt, 'approve', staff, **proof)
+            self.assertEqual(approved.status_code, 200, approved.content)
+            self.assertEqual(approved.json()['status'], 'verified')
+            duplicate = self.review_payment(attempt, 'approve', staff, **proof)
+            self.assertEqual(duplicate.status_code, 200, duplicate.content)
+        self.assertEqual([call.args[1] for call in provider.call_args_list], ['/v1/inquiry', '/v1/inquiry'])
+        self.assertEqual((CreditEntry.objects.count(), FinancialEvent.objects.count()), (1, 1))
+        self.assertEqual(Account.objects.get(user=self.user).purchased_sends_remaining, 3)
+        audit = OperatorAudit.objects.get(action='approve_gateway_payment', object_id=attempt.pk)
+        self.assertNotIn('bank_reference', audit.after)
+
+    def test_manual_note_does_not_change_payment_and_unverified_inquiry_cannot_credit_wallet(self):
+        attempt = self.unknown_topup()
+        staff = self.finance_client()
+        note = 'مرجع بانکی هنوز قابل تطبیق نیست.'
+        with patch('core.providers.zibal.post', return_value=self.proof(attempt, status=2)) as provider:
+            result = self.review_payment(attempt, 'review', staff, reason=note)
+            self.assertEqual(result.status_code, 200, result.content)
+            provider.assert_not_called()
+            result = self.review_payment(attempt, 'approve', staff, amount_toman=10000, bank_reference='82751', reason=note)
+            self.assertEqual(result.status_code, 409, result.content)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, 'unknown')
+        self.assertFalse(WalletEntry.objects.exists())
+        self.assertEqual(OperatorAudit.objects.get(action='review_gateway_payment').reason, note)
+        proof = {'amount_toman': 10000, 'bank_reference': '82751', 'reason': 'تطبیق استعلام با گزارش پذیرنده'}
+        with patch('core.providers.zibal.post', return_value=self.proof(attempt, refNumber='82751')), patch(
+                'core.payment_review.OperatorAudit.objects.create', side_effect=IntegrityError):
+            rejected = self.review_payment(attempt, 'approve', staff, **proof)
+            self.assertEqual(rejected.status_code, 409, rejected.content)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, 'unknown')
+        self.assertFalse(WalletEntry.objects.exists())
+        self.assertFalse(FinancialEvent.objects.exists())
+        with patch('core.providers.zibal.post', return_value=self.proof(attempt, refNumber='82751')) as provider:
+            approved = self.review_payment(attempt, 'approve', staff, **proof)
+            self.assertEqual(approved.status_code, 200, approved.content)
+            self.assertEqual(self.review_payment(attempt, 'approve', staff, **proof).status_code, 200)
+        self.assertEqual([call.args[1] for call in provider.call_args_list], ['/v1/inquiry'])
+        self.assertEqual(WalletEntry.objects.filter(topup=attempt.wallet_topup).count(), 1)
+
+    def test_staff_approval_reuses_settlement_completed_during_inquiry(self):
+        from .providers.zarinpal import VerifiedPayment
+
+        attempt = self.unknown_topup()
+        staff = self.finance_client()
+
+        def finish_during_inquiry(*args):
+            self.assertEqual(args[1], '/v1/inquiry')
+            with patch('core.wallet.verify_gateway', return_value=VerifiedPayment('82751')):
+                verify_payment(attempt.pk)
+            return self.proof(attempt, refNumber='82751')
+
+        with patch('core.providers.zibal.post', side_effect=finish_during_inquiry):
+            result = self.review_payment(attempt, 'approve', staff, amount_toman=10000, bank_reference='82751',
+                                         reason='تطبیق استعلام با گزارش پذیرنده')
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertEqual(result.json()['status'], 'verified')
+        self.assertEqual((WalletEntry.objects.count(), FinancialEvent.objects.count()), (1, 1))
+        self.assertEqual(Account.objects.get(user=self.user).wallet_balance_toman, 10000)
+        self.assertFalse(OperatorAudit.objects.filter(action='approve_gateway_payment').exists())
+
+    def test_staff_review_cannot_use_live_attempts_in_demo_or_leak_unreadable_credentials(self):
+        attempt = self.unknown_topup()
+        staff = self.finance_client()
+        with override_settings(DEMO_MODE=True), patch('core.providers.zibal.post') as provider:
+            result = self.review_payment(attempt, 'recheck', staff)
+            self.assertEqual(result.status_code, 404, result.content)
+            row = self.post('/manage/records/payments', {}, staff).json()['rows'][0]
+            self.assertIsNone(row['gateway_review'])
+            provider.assert_not_called()
+        with connection.cursor() as cursor:
+            cursor.execute('UPDATE core_paymentattempt SET zibal_merchant = %s WHERE id = %s',
+                           ['enc:v1:unreadable', PaymentAttempt._meta.pk.get_db_prep_value(attempt.pk, connection)])
+        with patch('core.providers.zibal.post') as provider:
+            note = self.review_payment(attempt, 'review', staff, reason='نیازمند بررسی دسترسی درگاه')
+            self.assertEqual(note.status_code, 200, note.content)
+            denied = self.review_payment(attempt, 'approve', staff, amount_toman=10000, bank_reference='82751',
+                                         reason='نیازمند بررسی دسترسی درگاه')
+            self.assertEqual(denied.status_code, 409, denied.content)
+            self.assertEqual(denied.json()['error']['code'], 'payment_unconfirmed')
+            provider.assert_not_called()
+        self.assertFalse(WalletEntry.objects.exists())
 
     def test_wallet_callback_proof_and_retries_use_original_merchant(self):
         config = self.create_settings()

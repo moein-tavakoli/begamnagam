@@ -37,14 +37,14 @@ def request_gateway(attempt, description):
     return Zarinpal().request(amount_toman=attempt.amount_toman, callback_url=callback)
 
 
-def verify_gateway(attempt):
+def verify_gateway(attempt, *, prefer_inquiry=False):
     if attempt.provider == 'zibal':
         try:
             gateway = Zibal(attempt.zibal_merchant)
         except InvalidToken:
             raise ProviderDisabled('zibal_merchant_unreadable') from None
-        return gateway.verify(authority=attempt.authority, amount_toman=attempt.amount_toman,
-            order_id=str(attempt.request_key))
+        verify = gateway.inquire_verified if prefer_inquiry else gateway.verify
+        return verify(authority=attempt.authority, amount_toman=attempt.amount_toman, order_id=str(attempt.request_key))
     return Zarinpal().verify(authority=attempt.authority, amount_toman=attempt.amount_toman)
 
 

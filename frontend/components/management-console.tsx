@@ -52,6 +52,7 @@ import { AISettings } from './ai-settings';
 import { ZibalSettings } from './zibal-settings';
 import { ManualPaymentSettings } from './manual-payment-settings';
 import { ManualPaymentDialog } from './manual-payment-dialog';
+import { PaymentReviewDialog } from './payment-review-dialog';
 import { SupportInbox, useSupportBadge } from './support-inbox';
 import { PackageSettings } from './package-settings';
 import { ExampleSettings } from './example-settings';
@@ -169,13 +170,18 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
   const title = route.userId ? "پروندهٔ کاربر" : navigation.find(item => item.key === active)?.title || session?.resources?.find(item => item.key === active)?.title || "مدیریت";
   useEffect(() => { setAction(null); }, [pathname]);
   useEffect(()=>{if(session?.authenticated&&active==='dashboard'&&!allowed){const target=managementLanding(session);if(target&&target!=='/manage')router.replace(target);}},[session,active,allowed,router]);
+  const closeAction = () => setAction(null);
+  const finishAction = () => { closeAction(); setEpoch(value => value + 1); };
+  const actionHandlers = { onClose: closeAction, onComplete: finishAction, onFailure: failed };
   const workspace=<>
       {managementShowsBalances(active,permissions)&&<ProviderBalances onFailure={failed}/>}
       {error&&<Failure message={error}/>}
       {!allowed&&<Alert severity="warning" action={<Button component={Link} href={managementLanding(session||{authenticated:false})||'/manage'}>بازگشت به بخش مجاز</Button>}>این بخش برای حساب شما در دسترس نیست. از فهرست بخش‌های مجاز انتخاب کنید.</Alert>}
       {allowed&&(route.userId?<UserActivity key={`${route.userId}-${epoch}`} userId={route.userId} permissions={permissions} resources={session?.resources||[]} onFailure={failed}/>:active==='staff'?<ManagementStaff view={pathname.endsWith('/roles')?'roles':'employees'} onFailure={failed}/>:active==='changelog'?<ManagementChangelog onFailure={failed}/>:active==='examples'?<ExampleSettings onFailure={failed}/>:active==='support'?<SupportInbox onFailure={supportFailure} memory={supportMemory}/>:active==='dashboard'?<Dashboard key={`dashboard-${epoch}`} canOperate={permissions.includes('operate_safety')} onAction={setAction} onFailure={failed}/>:active==='limits'?<Limits canManageMonitoringAccess={permissions.includes('manage_monitoring_access')} canManageZibal={permissions.includes('manage_zibal_settings')} onFailure={failed}/>:active==='sms-template'?<SmsTemplateSettings onFailure={failed} memory={smsTemplateMemory} canManageKavenegarKey={permissions.includes('manage_kavenegar_key')}/>:active==='ai'?<AISettings onFailure={failed}/>:active==='manual-settings'?<ManualPaymentSettings onFailure={failed}/>:active==='packages'?<PackageSettings onFailure={failed}/>:active&&<Records key={`${active}-${epoch}`} resource={active} permissions={permissions} onAction={setAction} onFailure={failed}/>)}
       {children}
-      {action&&(['grant_package','approve_card','reject_card'].includes(action.name)?<ManualPaymentDialog action={action} onClose={()=>setAction(null)} onComplete={()=>{setAction(null);setEpoch(v=>v+1);}} onFailure={failed}/>:<ActionDialog action={action} onClose={()=>setAction(null)} onComplete={()=>{setAction(null);setEpoch(v=>v+1);}} onFailure={failed}/>)}
+      {action && (action.paymentReview ? <PaymentReviewDialog action={{ ...action, paymentReview: action.paymentReview }} {...actionHandlers}/>
+        : ['grant_package','approve_card','reject_card'].includes(action.name) ? <ManualPaymentDialog action={action} {...actionHandlers}/>
+        : <ActionDialog action={action} {...actionHandlers}/>)}
   </>;
   return <>
     {!session || !session.authenticated ? <Stack sx={{maxWidth:500,mx:'auto',px:2,py:{xs:4,sm:7},gap:3}}><ManagementBrand/><ContentCard>

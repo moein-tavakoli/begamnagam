@@ -13,6 +13,15 @@ test("management row actions respect individual capabilities and current record 
   assert.deepEqual(managementActions("alerts", { record_id: "a1", acknowledged_by_id: 1 }, ["view_operations"]), []);
 });
 
+test('payment actions use row capabilities and require financial approval permission', () => {
+  const row: ManagementRow = { record_id: 'p1', gateway_review: { amount_toman: 10000,
+    authority: '98765', provider: 'zibal', can_recheck: true, can_approve: true } };
+  assert.deepEqual(managementActions('payments', row, []).map(action => action.name), []);
+  assert.deepEqual(managementActions('payments', row, ['approve_manual_payments']).map(action => action.name),
+    ['recheck_gateway_payment', 'review_gateway_payment', 'approve_gateway_payment']);
+  assert.deepEqual(managementActions('payments', { ...row, gateway_review: undefined }, ['approve_manual_payments']), []);
+});
+
 test("report viewing and triage stay separate and no order replay action is exposed", () => {
   const report: ManagementRow = { record_id: "case1", status: "open" };
   assert.deepEqual(managementActions("reports", report, []).map(action => action.name), ["review"]);

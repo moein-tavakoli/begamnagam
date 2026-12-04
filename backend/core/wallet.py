@@ -134,20 +134,7 @@ def verify_topup(attempt_id):
             attempt = PaymentAttempt.objects.defer('zibal_merchant').select_for_update().get(pk=attempt_id)
             if attempt.lease_until != claimed_lease:
                 return
-            if topup.credited_at:
-                return
-            if attempt.amount_toman != topup.amount_toman or attempt.environment != topup.environment:
-                raise APIError('payment_mismatch', 'پرداخت نیازمند تطبیق است.', 409)
-            # Persist proof first; all following writes roll back on any mismatch.
-            attempt.status, attempt.provider_reference = 'verified', verified.reference
-            attempt.checked_at, attempt.lease_until = timezone.now(), None
-            attempt.zibal_merchant = ''
-            attempt.save(update_fields=['status', 'provider_reference', 'checked_at', 'lease_until', 'zibal_merchant', 'updated_at'])
-            account = Account.objects.get(user_id=topup.owner_id)
-            movement(account, 'topup', topup.amount_toman, topup.environment, topup=topup)
-            FinancialEvent.objects.get_or_create(payment=attempt, kind='payment', defaults={'amount_toman': attempt.amount_toman})
-            topup.credited_at = timezone.now()
-            topup.save(update_fields=['credited_at'])
+            apply_verified_topup(topup, attempt, verified.reference)
     except IntegrityError:
         # The same bank receipt cannot fund a second wallet or checkout.
         updated = PaymentAttempt.objects.filter(pk=attempt_id, lease_until=claimed_lease).exclude(status='verified').update(
@@ -156,6 +143,24 @@ def verify_topup(attempt_id):
             from .models import OperationalAlert
             OperationalAlert.objects.update_or_create(code='wallet_receipt_conflict',
                 defaults={'severity': 'critical', 'active': True, 'count': 1})
+
+
+def apply_verified_topup(topup, attempt, reference):
+    """The caller locks the topup and attempt in the same transaction."""
+    if topup.credited_at:
+        return
+    if (attempt.wallet_topup_id != topup.pk or attempt.amount_toman != topup.amount_toman
+            or attempt.environment != topup.environment):
+        raise APIError('payment_mismatch', 'پرداخت نیازمند تطبیق است.', 409)
+    attempt.status, attempt.provider_reference = 'verified', reference
+    attempt.checked_at, attempt.lease_until = timezone.now(), None
+    attempt.zibal_merchant = ''
+    attempt.save(update_fields=['status', 'provider_reference', 'checked_at', 'lease_until', 'zibal_merchant', 'updated_at'])
+    account = Account.objects.get(user_id=topup.owner_id)
+    movement(account, 'topup', topup.amount_toman, topup.environment, topup=topup)
+    FinancialEvent.objects.get_or_create(payment=attempt, kind='payment', defaults={'amount_toman': attempt.amount_toman})
+    topup.credited_at = timezone.now()
+    topup.save(update_fields=['credited_at'])
 
 
 @transaction.atomic

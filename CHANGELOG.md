@@ -18,9 +18,13 @@ Historical release reports below contain deployment evidence and limitations.
   edit the transaction description. Keep confirmation available for existing
   payments when new payments are switched off in the panel.
 - Checked the payment and management flows with mocked Zibal responses and
-  browser fixtures at desktop and mobile widths. Local version. Live payments
-  require the approved server profile and a merchant configured by the admin.
+  browser fixtures at desktop and mobile widths. Live payments require the
+  approved server profile and a merchant configured by the admin.
   [Setup and reconciliation](docs/wallet.fa.md#تنظیم-زیبال).
+- Deployed on 2026-12-04 after PR #17 passed CI. Applied the Zibal migration and
+  confirmed HTTPS, authenticated settings access, and all six frontend replicas.
+  Paid checkout remained disabled and no real payment was made.
+  [Deployment evidence](docs/deployments/ct115-3.9.0.json).
 
 ## 3.8.2 — 2026-11-22 — Keep the TV board at full width
 

@@ -56,12 +56,12 @@
   font-weight: 600;
 }
 .paymentButton:global(.primary) {
-  background: #ffb55c;
+  background: var(--action-orange);
   color: var(--accent-ink);
   border-color: transparent;
 }
 .paymentButton:global(.primary):hover:not(:disabled) {
-  background: #f5a344;
+  background: var(--action-orange-hover);
   color: var(--accent-ink);
 }
 .receiptCard { padding: clamp(18px, 4vw, 30px); }

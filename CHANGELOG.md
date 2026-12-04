@@ -9,6 +9,12 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.14.1 — 2026-12-04 — Orange home action in dark mode
+
+- Use the same orange as checkout for the home page's send-SMS action in dark mode.
+- Verified theme switching, contrast and keyboard entry to the composer on desktop
+  and mobile. This version is local.
+
 ## 3.14.0 — 2026-12-04 — Staff SMS delivery rechecks
 
 - Let authorized staff look up an uncertain SMS from the delivery and queue

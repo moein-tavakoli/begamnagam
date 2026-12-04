@@ -108,7 +108,7 @@ export function HomeFlow() {
             <span className="hero-text-line" data-home-enter="description-last">شمارهٔ حساب فرستنده توی پیامک نمیاد.</span>
           </p>
           <div className={styles.paths} data-home-enter="primary">
-            <button type="button" className="button primary" onClick={() => showComposer(true)}>
+            <button type="button" className={`button primary ${styles.sendButton}`} onClick={() => showComposer(true)}>
               <Icon name="send" size={18} /> پیامک بفرستم
             </button>
             <Link href="/profile/share" prefetch={false} className="button secondary">

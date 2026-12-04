@@ -83,21 +83,28 @@ export function ManagementConsole({ children }: { children: React.ReactNode }) {
 
 function MonitoringEntry({children}:{children:ReactNode}) {
   const [allowed,setAllowed]=useState<boolean|null>(null),[error,setError]=useState('');
-  const generation=useRef(0);
+  const accessRequest=useRef<AbortController|null>(null);
   const load=useCallback(async()=>{
-    const current=++generation.current;
-    setAllowed(null);setError('');
+    if(accessRequest.current)return;
+    const request=new AbortController();
+    accessRequest.current=request;
     try{
-      const result=await api<{allowed:boolean}>('/manage/monitoring/access');
-      if(current===generation.current)setAllowed(result.allowed===true);
-    }catch(e){if(current===generation.current)setError(errorMessage(e));}
+      const result=await api<{allowed:boolean}>('/manage/monitoring/access',{signal:request.signal});
+      if(!request.signal.aborted){setAllowed(result.allowed===true);setError('');}
+    }catch(e){
+      if(!request.signal.aborted){setAllowed(false);setError(errorMessage(e));}
+    }finally{
+      if(accessRequest.current===request)accessRequest.current=null;
+    }
   },[]);
   useEffect(()=>{
     void load();
-    const refresh=()=>{void load();};
-    const visible=()=>{if(document.visibilityState==='visible')refresh();};
-    window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);
-    return()=>{generation.current++;window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};
+    const resume=()=>{if(!document.hidden)void load();};
+    window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
+    return()=>{
+      accessRequest.current?.abort();accessRequest.current=null;
+      window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);
+    };
   },[load]);
   const failed=useCallback(()=>{void load();},[load]);
   return <ManagementMonitoringLayout active={allowed === true}>
@@ -113,6 +120,12 @@ function MonitoringEntry({children}:{children:ReactNode}) {
   </ManagementMonitoringLayout>;
 }
 
+function staffAccessKey(session: ManagementSession | null) {
+  if (!session?.authenticated) return '';
+  return JSON.stringify([session.session_identity, [...(session.permissions ?? [])].sort(),
+    (session.resources ?? []).map(resource => resource.key).sort()]);
+}
+
 function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNode;supportIdentity:{current:string|undefined};supportMemory:{current:SupportWorkspaceMemory}}) {
   const pathname = usePathname();
   const router=useRouter();
@@ -123,43 +136,59 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
   const [epoch, setEpoch] = useState(0);
   const [action, setAction] = useState<ManagementAction | null>(null);
   const smsTemplateMemory = useRef<SmsTemplateDraftMemory>(null);
-  const sessionGeneration = useRef(0);
-  const loadSession = useCallback(async () => {
-    const generation = ++sessionGeneration.current;
-    setSession(null); setAction(null); setError("");
-    try {
-      const current = await api<ManagementSession>("/manage/session");
-      if (generation === sessionGeneration.current) {
-        if (!current.authenticated || !current.permissions?.includes('manage_site_limits') || supportIdentity.current !== current.session_identity) smsTemplateMemory.current = null;
-        if (!current.authenticated || !current.permissions?.includes('support_chat') || supportIdentity.current !== current.session_identity) supportMemory.current={thread:null,composer:{draft:"",pending:null}};
-        supportIdentity.current=current.session_identity;
-        setSession(current);
-      }
-    }
-    catch (e) { if (generation === sessionGeneration.current) setError(errorMessage(e)); }
+  const liveSession = useRef<ManagementSession | null>(null);
+  const sessionRequest = useRef<AbortController | null>(null);
+  const cancelSessionCheck = useCallback(() => {
+    sessionRequest.current?.abort();
+    sessionRequest.current = null;
   }, []);
+  const acceptSession = useCallback((current: ManagementSession | null) => {
+    const authenticated = current?.authenticated === true;
+    const identityChanged = supportIdentity.current !== current?.session_identity;
+    const accessChanged = liveSession.current?.authenticated && staffAccessKey(liveSession.current) !== staffAccessKey(current);
+    if (!authenticated || identityChanged || accessChanged) setAction(null);
+    if (!authenticated || identityChanged || accessChanged || !current?.permissions?.includes('manage_site_limits')) smsTemplateMemory.current = null;
+    if (!authenticated || identityChanged || accessChanged || !current?.permissions?.includes('support_chat')) {
+      supportMemory.current={thread:null,composer:{draft:"",pending:null}};
+    }
+    supportIdentity.current=current?.session_identity;
+    liveSession.current=current;
+    setSession(current);
+  }, [supportIdentity,supportMemory]);
+  const loadSession = useCallback(async () => {
+    if (sessionRequest.current) return;
+    const request = new AbortController();
+    sessionRequest.current = request;
+    try {
+      const current = await api<ManagementSession>("/manage/session", { signal: request.signal });
+      if (!request.signal.aborted) { acceptSession(current); setError(""); }
+    } catch (e) {
+      if (!request.signal.aborted) { acceptSession(null); setError(errorMessage(e)); }
+    } finally {
+      if (sessionRequest.current === request) sessionRequest.current = null;
+    }
+  }, [acceptSession]);
   useEffect(() => {
     void loadSession();
-    const refresh = () => { void loadSession(); };
-    const visible = () => { if (document.visibilityState === "visible") refresh(); };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", visible);
+    const resume = () => { if (!document.hidden) void loadSession(); };
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
     return () => {
-      sessionGeneration.current += 1;
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", visible);
+      cancelSessionCheck();
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
-  }, [loadSession]);
+  }, [loadSession,cancelSessionCheck]);
   const failed = useCallback((e: unknown) => {
     if (e instanceof ApiError && ['management_login_required','forbidden'].includes(e.code)) {
-      smsTemplateMemory.current = null;
-      supportMemory.current={thread:null,composer:{draft:"",pending:null}}; supportIdentity.current=undefined; setAction(null);
-      if(e.code==='management_login_required')setSession({authenticated:false});else void loadSession();
+      cancelSessionCheck();
+      if(e.code==='management_login_required')acceptSession({authenticated:false});
+      else {acceptSession(null);void loadSession();}
     }
-  }, [loadSession]);
+  }, [loadSession,cancelSessionCheck,acceptSession]);
   async function signOut() {
     setBusy(true); setError("");
-    try { await api("/manage/logout", { method: "POST", body: {} }); smsTemplateMemory.current = null; supportMemory.current={thread:null,composer:{draft:"",pending:null}}; supportIdentity.current=undefined; setSession({ authenticated: false }); }
+    try { await api("/manage/logout", { method: "POST", body: {} }); cancelSessionCheck(); acceptSession({ authenticated: false }); }
     catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }
@@ -191,9 +220,9 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
       <Stack direction="row" spacing={1} sx={{alignItems:'center'}}><ShieldOutlined color="primary"/><Typography component="h1" variant="h5">مدیریت بگم نگم</Typography></Stack>
       <Typography color="text.secondary">با نام کاربری و رمز حساب مدیر وارد شوید.</Typography>
       {error&&<Failure message={error} retry={()=>void loadSession()}/>}
-      {!session?<Loading/>:<Login onLogin={current=>{if(supportIdentity.current!==current.session_identity)supportMemory.current={thread:null,composer:{draft:'',pending:null}};supportIdentity.current=current.session_identity;setSession(current);if(!managementNavigation(current).some(item=>item.key===active)&&!current.resources?.some(item=>item.key===active)){const target=managementLanding(current);if(target)router.replace(target);}}}/>}
+      {!session?<Loading/>:<Login onLogin={current=>{cancelSessionCheck();acceptSession(current);if(!managementNavigation(current).some(item=>item.key===active)&&!current.resources?.some(item=>item.key===active)){const target=managementLanding(current);if(target)router.replace(target);}}}/>}
       <Button component={Link} href="/" variant="text" startIcon={<ArrowForwardRounded/>}>مشاهدهٔ سایت</Button>
-    </ContentCard></Stack> : <ManagementFrame session={session} pathname={pathname} title={title} active={active} supportCount={supportCount} busy={busy} onSignOut={()=>void signOut()}>{workspace}</ManagementFrame>}
+    </ContentCard></Stack> : <ManagementFrame key={staffAccessKey(session)} session={session} pathname={pathname} title={title} active={active} supportCount={supportCount} busy={busy} onSignOut={()=>void signOut()}>{workspace}</ManagementFrame>}
   </>;
 }
 

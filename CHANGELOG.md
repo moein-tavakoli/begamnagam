@@ -9,6 +9,14 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.16.2 — 2026-12-04 — Keep pages in place on tab return
+
+- Revalidate product and staff sessions in the background on tab return.
+  Keep the page, draft and staff dialog open when access is unchanged.
+- Conceal retained private records during access checks and discard them on
+  a session or message-visibility change. Verified in desktop and mobile
+  browser fixtures. This version is local.
+
 ## 3.16.1 — 2026-12-04 — Reject sexual content in message drafts
 
 - Clarify the blunt tone and reject sexual language before rewriting and at

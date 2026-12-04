@@ -151,7 +151,7 @@ export function PersonalShare() {
           </div>}
           {url && <div className={styles.content}>
             {link.paused ? <p role="status">دریافت پیام از این لینک فعلاً برای حساب تو در دسترس نیست.</p> : <>
-            <section className={styles.links} aria-labelledby="share-link-heading">
+            <section className={styles.links} data-private-snapshot aria-labelledby="share-link-heading">
               <h2 id="share-link-heading">لینک من</h2>
               <label className="sr-only" htmlFor="share-link">آدرس لینک شخصی</label>
               <input ref={linkField} id="share-link" type="text" dir="ltr" value={url} readOnly spellCheck={false} />
@@ -163,7 +163,7 @@ export function PersonalShare() {
               <textarea ref={textField} id="share-text" value={shareIntro + "\n" + url} rows={4} readOnly spellCheck={false} />
               <button type="button" className="button ghost" disabled={busy} onClick={() => void copy(textField.current, "متن و لینک کپی شدند.")}>کپی متن و لینک</button>
             </section>
-            <section className={styles.story} aria-labelledby="share-qr-heading">
+            <section className={styles.story} data-private-snapshot aria-labelledby="share-qr-heading">
               <h2 id="share-qr-heading">QR برای استوری</h2>
               <div className={styles.qr}>
                 <QRCodeCanvas key={url} ref={qr} value={url} size={264} marginSize={4} level="Q"

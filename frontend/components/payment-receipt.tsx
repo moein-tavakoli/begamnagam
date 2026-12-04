@@ -124,7 +124,7 @@ function ReceiptDetails({ target: { kind, id }, demo }: { target: ReceiptTarget;
   const review = kind === 'purchase' && receipt ? creditReviewHref(receipt) : null;
   const resumeUrl = status === 'pending' ? receipt?.redirect_url : null;
   return <section className={`${styles.status} ${styles.receiptCard} ${outcome === 'success' ? styles.success : outcome === 'failure' ? styles.failure : ''}`}>
-    <div aria-live="polite" aria-busy={checking || undefined}>
+    <div aria-live="polite" aria-busy={checking || undefined} data-private-snapshot={!!receipt || undefined}>
       <h2><Icon name={outcome === 'success' ? 'check' : outcome === 'failure' ? 'info' : 'clock'} size={23} />
         {receipt ? titles[outcome] : error ? 'رسید در دسترس نیست' : 'در حال دریافت رسید'}</h2>
       {receipt && <>

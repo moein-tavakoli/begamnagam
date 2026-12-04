@@ -47,7 +47,7 @@ function TrialComparison({ draft, trial }: { draft: string; trial: Trial }) {
   const words = changed ? trialWordChanges(draft, reviewed) : [];
   return <>
     {changed && <p className={styles.note}>در متن اولیه، حذف‌ها خط خورده‌اند. در بدنهٔ بازبینی‌شده، عبارت‌های افزوده زیرخط دارند.</p>}
-    <div className={styles.comparison}>
+    <div className={styles.comparison} data-private-snapshot>
       <div className={styles.input}><h3>متن اولیهٔ تو</h3>
         <p>{changed ? words.map((word, i) => word.kind === 'removed' ?
           <Fragment key={i}><span className="sr-only">حذف‌شده: </span><del>{word.text}</del></Fragment> :

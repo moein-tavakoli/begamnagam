@@ -9,6 +9,18 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.12.0 — 2026-12-04 — Payment receipts and streamlined checkout
+
+- Normalize numeric bank references that Zibal returns as strings. Final settlement
+  still requires the matched amount, order and verified status before credit is posted.
+- Return gateway payments to a private receipt with confirmed, unsuccessful and
+  pending states. The receipt includes the bank reference after verification.
+- Show active packages directly on pricing and move the selected package to a single
+  checkout panel. Keep the orange payment action available before consent and make
+  missing consent visible and accessible when the user presses it.
+- Verified with PostgreSQL and Redis tests, frontend checks and a mocked gateway
+  return on mobile and desktop. The code release is local.
+
 ## 3.11.0 — 2026-12-04 — SMS alerts for new support messages
 
 - Queue a fixed-text SMS with an inbox link for each new customer support message

@@ -93,7 +93,7 @@ class WalletTests(TestCase):
             callback = self.client.get('/api/v1/payments/return/zarinpal', {'Authority': self.authority, 'Status': 'NOK'})
             verify_topup(attempt.pk)
             verify.assert_called_once_with(authority=self.authority, amount_toman=10000)
-        self.assertIn('/wallet?topup=', callback['Location'])
+        self.assertIn('/payments/receipt?topup=', callback['Location'])
         self.assertEqual((self.balance(), self.balance(live=True)), (10000, 0))
         self.assertEqual((WalletEntry.objects.count(), FinancialEvent.objects.count()), (1, 1))
 

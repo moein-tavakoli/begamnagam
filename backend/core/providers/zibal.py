@@ -64,6 +64,9 @@ class Zibal:
             raise ProviderRejected('zibal_waiting')
         if status in UNPAID_TERMINAL_STATUSES:
             raise ProviderRejected('zibal_unpaid')
+        # Live inquiry can return the numeric bank reference as a JSON string.
+        if isinstance(reference, str) and re.fullmatch(r'[0-9]{1,19}', reference):
+            reference = int(reference)
         if status != 1 or type(reference) is not int or not 0 < reference < 2**63:
             raise ProviderUnknown('zibal_unverified')
         return VerifiedPayment(str(reference))

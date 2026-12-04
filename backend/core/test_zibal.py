@@ -101,16 +101,18 @@ class ZibalCheckoutTests(TestCase):
             self.assertNotIn('topup=', callback['Location'])
             task.assert_not_called()
             callback = Client().get(CALLBACK, {'trackId': TRACK, 'success': 1, 'status': 2, 'orderId': attempt.request_key})
-            self.assertTrue(callback['Location'].endswith('/wallet?topup=' + response.json()['id']))
+            self.assertTrue(callback['Location'].endswith('/payments/receipt?topup=' + response.json()['id']))
             task.assert_called_once_with(str(attempt.pk))
         self.assertFalse(WalletEntry.objects.exists())
-        with patch('core.providers.zibal.post', side_effect=[{'result': 201}, self.proof(attempt)]) as request:
+        with patch('core.providers.zibal.post', side_effect=[{'result': 201}, self.proof(attempt, refNumber='82751')]) as request:
             verify_payment(attempt.pk)
             verify_payment(attempt.pk)
         self.assertEqual([call.args[1] for call in request.call_args_list], ['/v1/verify', '/v1/inquiry'])
         self.assertTrue(all(call.args[2] == {'merchant': MERCHANT, 'trackId': TRACK} for call in request.call_args_list))
         self.assertEqual((WalletEntry.objects.count(), FinancialEvent.objects.count()), (1, 1))
         self.assertEqual(Account.objects.get(user=self.user).wallet_balance_toman, 10000)
+        detail = self.client.get('/api/v1/wallet/topups/' + response.json()['id']).json()
+        self.assertEqual((detail['status'], detail['payment_reference']), ('credited', '82751'))
 
     def test_purchase_rejects_mismatched_amount_then_credits_once(self):
         self.create_settings()
@@ -124,11 +126,18 @@ class ZibalCheckoutTests(TestCase):
         with patch('core.providers.zibal.post', return_value=self.proof(attempt, amount=10)):
             verify_payment(attempt.pk)
         self.assertFalse(FinancialEvent.objects.exists())
-        with patch('core.providers.zibal.post', return_value=self.proof(attempt)):
+        for invalid_reference in (True, '0', '1e4', ' 82751', '۱۲۳', '9223372036854775808'):
+            with self.subTest(reference=invalid_reference):
+                with patch('core.providers.zibal.post', return_value=self.proof(attempt, refNumber=invalid_reference)):
+                    verify_payment(attempt.pk)
+                self.assertFalse(FinancialEvent.objects.exists())
+        with patch('core.providers.zibal.post', return_value=self.proof(attempt, refNumber='00082751')):
             verify_payment(attempt.pk)
             verify_payment(attempt.pk)
         self.assertEqual((CreditEntry.objects.count(), FinancialEvent.objects.count()), (1, 1))
         self.assertEqual(Account.objects.get(user=self.user).purchased_sends_remaining, 3)
+        detail = self.client.get('/api/v1/credit-purchases/' + response.json()['id']).json()
+        self.assertEqual((detail['status'], detail['payment_reference']), ('credited', '82751'))
 
     def test_cancelled_checkout_is_released_only_after_provider_confirmation(self):
         self.create_settings()

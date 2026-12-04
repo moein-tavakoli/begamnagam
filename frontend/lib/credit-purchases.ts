@@ -32,7 +32,7 @@ export function checkoutPreviewId(fragment: string) {
 }
 
 export function creditCheckoutHref(previewId: string, packageId?: number) {
-  const path = packageId === undefined ? '/credits' : `/credits?package=${packageId}`;
+  const path = packageId === undefined ? '/pricing' : `/credits?package=${packageId}`;
   return previewUuid.test(previewId) ? `${path}#preview=${previewId}` : path;
 }
 

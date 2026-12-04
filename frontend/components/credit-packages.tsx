@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ConversionExposure } from './conversion-exposure';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, approvedPaymentRedirect, openPaymentGateway, createIdempotencyKey, errorMessage, type CreditPurchase } from '@/lib/api';
+import { api, ApiError, openPaymentGateway, createIdempotencyKey, errorMessage, type CreditPurchase } from '@/lib/api';
 import { toman } from '@/lib/format';
 import { useCheckoutPreviewId } from '@/lib/use-checkout-preview-id';
 import { checkoutPreviewId, creditCheckoutHref, creditPaymentMethods, creditReviewHref, purchaseIntentAfterResponse, type PurchaseIntent } from '@/lib/credit-purchases';
 import { openPurchase, receiptText, safeReceiptChannels } from '@/lib/manual-payments';
+import { paymentReceiptHref } from '@/lib/payment-receipt';
 import { useApp } from './app-provider';
 import { AuthGate } from './auth-gate';
 import { ErrorBox, ServiceState } from './feedback';
@@ -18,8 +19,10 @@ import styles from './credit-shop.module.css';
 const fa = new Intl.NumberFormat('fa-IR');
 const statuses: Record<string,string> = { credited:'بسته‌ات فعال شد', wallet_returned:'مبلغ به کیف پول برگشت؛ بسته فعال نشد', awaiting_transfer:'درخواست آماده است؛ پرداخت و ارسال رسید', awaiting_review:'رسیدت در انتظار بررسی ادمین است', rejected:'این رسید تأیید نشد', cancelled:'درخواست لغو شد', unknown:'نتیجه هنوز مشخص نیست؛ دوباره پرداخت نکن', pending:'در انتظار تأیید پرداخت', created:'درخواست خرید ثبت شد', verified:'در حال تکمیل اعتبار', failed:'پرداخت تأیید نشد؛ اعتباری اضافه نشده' };
 
-export function CreditPackages({ inline = false, previewId, preservePreview = false }: { inline?: boolean; previewId?: string; preservePreview?: boolean }) {
-  return inline && previewId ? <PreviewOffer previewId={previewId} preservePreview={preservePreview}/> : <CreditCheckout/>;
+export function CreditPackages({ inline = false, previewId, preservePreview = false, packageId = null }: {
+  inline?: boolean; previewId?: string; preservePreview?: boolean; packageId?: number | null;
+}) {
+  return inline && previewId ? <PreviewOffer previewId={previewId} preservePreview={preservePreview}/> : <CreditCheckout packageId={packageId}/>;
 }
 
 function PreviewOffer({ previewId, preservePreview }: { previewId: string; preservePreview: boolean }) {
@@ -28,7 +31,7 @@ function PreviewOffer({ previewId, preservePreview }: { previewId: string; prese
   const starters = data?.message_packages?.filter(item => item.active && item.message_count === 3 && !item.experiment_only) ?? [];
   const starter = starters.find(item => item.price_toman === 10000) ?? starters[0];
   const open = creditPaymentMethods(data).status === 'available';
-  const allPackages = improved || preservePreview ? creditCheckoutHref(previewId) : '/credits';
+  const allPackages = improved || preservePreview ? creditCheckoutHref(previewId) : '/pricing';
   return <section className={styles.inline}>
     <ConversionExposure surface="preview" previewId={previewId}/>
     <h3>برای ادامه، اعتبار پیام بگیر</h3>
@@ -44,11 +47,11 @@ function PreviewOffer({ previewId, preservePreview }: { previewId: string; prese
   </section>;
 }
 
-function CreditCheckout() {
+function CreditCheckout({ packageId }: { packageId: number | null }) {
   const {data,reload} = useApp();
   const router = useRouter();
   const boundPreview = useCheckoutPreviewId();
-  const showExamples = data && (data.conversion_experiment?.show_examples ?? true);
+  const pricingHref = creditCheckoutHref(boundPreview ?? '');
   const [expiredPreview, setExpiredPreview] = useState(false);
   const returnToReview = useCallback(async (item: CreditPurchase) => {
     const href = creditReviewHref(item);
@@ -56,17 +59,17 @@ function CreditCheckout() {
     await reload();
     if (href) router.replace(href);
   }, [reload, router]);
-  const [selected,setSelected]=useState<number|null>(null),[method,setMethod]=useState<'card'|'gateway'>('gateway');
+  const [method,setMethod]=useState<'card'|'gateway'>('gateway');
   const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [consentError,setConsentError]=useState(false);
+  const consentInput = useRef<HTMLInputElement>(null);
   const [purchases,setPurchases]=useState<CreditPurchase[]>([]),[purchase,setPurchase]=useState<CreditPurchase|null>(null);
   const [listReady,setListReady]=useState(false),[uncertain,setUncertain]=useState(false);
   const intent=useRef<PurchaseIntent|null>(null),generation=useRef(0);
   const options=data?.payment_options;
-  const packages=(data?.message_packages??[]).filter(item=>item.active);
-  const selectedPackage=packages.find(item=>item.id===selected);
+  const selectedPackage=data?.message_packages?.find(item=>item.active && item.id===packageId);
   const pending=purchases.filter(item=>openPurchase(item.status));
   const { gateway, card, status: paymentStatus } = creditPaymentMethods(data);
-  const unavailableLabel = paymentStatus === 'unknown' ? 'وضعیت نامشخص' : 'فعلاً غیرفعال';
   const enabled=method==='card' ? card : gateway;
   const load=useCallback(async()=>{
     const current=++generation.current;
@@ -74,28 +77,29 @@ function CreditCheckout() {
       const result=await api<{purchases:CreditPurchase[]}>('/credit-purchases');
       if(current!==generation.current)return;
       setPurchases(result.purchases);setListReady(true);setError('');
-      const id=new URLSearchParams(window.location.search).get('purchase');
-      const callbackPurchase = result.purchases.find(item => item.id === id);
-      setPurchase(previous => callbackPurchase || result.purchases.find(item => item.id === previous?.id)
-        || result.purchases.find(item => openPurchase(item.status)) || null);
-      if (callbackPurchase && creditReviewHref(callbackPurchase)) await returnToReview(callbackPurchase);
+      setPurchase(previous => result.purchases.find(item => item.id === previous?.id && item.payment_method === 'card') || null);
     } catch(e){if(current===generation.current){setError(errorMessage(e));setListReady(false);}}
-  },[returnToReview]);
+  },[]);
   useEffect(()=>{
+    setPurchases([]); setPurchase(null); setListReady(false); setConsent(false); setConsentError(false);
+    setUncertain(false); setBusy(false); setError(''); intent.current = null;
     if(data?.authenticated) void load();
     return()=>{generation.current+=1;};
-  },[data?.authenticated,data?.session_identity,load]);
+  },[data?.authenticated,data?.session_identity,packageId,load]);
   useEffect(()=>{
-    if(!selectedPackage && packages.length){const id=Number(new URLSearchParams(window.location.search).get('package'));setSelected(packages.some(p=>p.id===id)?id:packages[0].id);}
-  },[selectedPackage,packages]);
-  useEffect(()=>{if(!gateway && card)setMethod('card');},[gateway,card]);
+    if(intent.current)return;
+    if(!gateway && card)setMethod('card');
+    if(!card && gateway)setMethod('gateway');
+  },[gateway,card]);
   function accept(result:CreditPurchase){
-    setPurchase(result);setPurchases(items=>[result,...items.filter(p=>p.id!==result.id)]);
+    if(result.payment_method==='card')setPurchase(result);
+    setPurchases(items=>[result,...items.filter(p=>p.id!==result.id)]);
     if(intent.current) intent.current=purchaseIntentAfterResponse(intent.current,result);
     setUncertain(false);
   }
   async function buy(){
-    if(!selectedPackage || !consent || !enabled || busy || !listReady)return;
+    if(!selectedPackage || !enabled || busy || !listReady || pending.length)return;
+    if(!consent){setConsentError(true);consentInput.current?.focus();return;}
     const previewId = checkoutPreviewId(window.location.hash);
     setBusy(true);setError('');const current=++generation.current;
     intent.current ??= {packageId:selectedPackage.id,value:createIdempotencyKey()};
@@ -103,12 +107,8 @@ function CreditCheckout() {
       const result=await api<CreditPurchase>('/credit-purchases',{method:'POST',idempotencyKey:intent.current.value,body:{...(previewId && {resume_preview_id:previewId}),package_id:selectedPackage.id,package_revision:selectedPackage.revision,payment_method:method,wallet_consent:consent,wallet_terms_version:options?.wallet_terms_version}});
       if(current!==generation.current)return;
       accept(result);
-      if (previewId && openPurchase(result.status)) {
-        const url = new URL(window.location.href);
-        url.searchParams.set('purchase', result.id);
-        window.history.replaceState(window.history.state, '', url);
-      }
       if(result.redirect_url)openPaymentGateway(result.redirect_url,!!data?.demo_mode);
+      else if(result.payment_method!=='card')router.replace(paymentReceiptHref({ kind:'purchase', id:result.id }));
       else await returnToReview(result);
     } catch (e) {
       if (current === generation.current) {
@@ -132,7 +132,7 @@ function CreditCheckout() {
     }catch(e){if(current===generation.current)setError(errorMessage(e));}
     finally{if(current===generation.current)setBusy(false);}
   }
-  return <div className={styles.shop} data-credit-shop="true" aria-busy={busy || undefined}>
+  return <div className={packageId ? styles.checkout : styles.shop} data-credit-shop="true" aria-busy={busy || undefined}>
     <div className={styles.stack}>
       <ServiceState/>
       <ErrorBox message={error}/>
@@ -141,48 +141,65 @@ function CreditCheckout() {
         <Link href="/#compose" className="button primary">آماده‌کردن پیام تازه</Link>
         <button type="button" className="button ghost" onClick={() => {
           const path = selectedPackage ? `/credits?package=${selectedPackage.id}` : '/credits';
-          setExpiredPreview(false); setConsent(false); setError('');
+          setExpiredPreview(false); setConsent(false); setConsentError(false); setError('');
           window.history.replaceState(window.history.state, '', path);
           window.dispatchEvent(new Event('hashchange'));
         }}>ادامهٔ خرید بدون این پیام</button>
       </div>}
       {uncertain && <div className={styles.notice}>نتیجهٔ درخواست قبلی مشخص نیست. ابتدا وضعیت را بررسی کن؛ برای تکرار همان درخواست، بسته و روش را تغییر نده.<button className="text-button" type="button" disabled={busy} onClick={()=>void load()}>بررسی خریدهای من</button></div>}
-      {pending.filter(item=>item.id!==purchase?.id).map(item=><div className={styles.notice} key={item.id}><p>{item.name} · {statuses[item.status]}</p><button className="button ghost" disabled={busy} type="button" onClick={()=>setPurchase(item)}>مشاهده و پیگیری</button></div>)}
+      {pending.filter(item=>item.id!==purchase?.id).map(item=><div className={styles.notice} key={item.id}><p>{item.name} · {statuses[item.status]}</p>
+        {item.payment_method==='card' ? <button className="button ghost" disabled={busy} type="button" onClick={()=>setPurchase(item)}>مشاهده و پیگیری</button>
+          : <Link className="button ghost" href={paymentReceiptHref({ kind:'purchase', id:item.id })} prefetch={false}>پیگیری همین پرداخت</Link>}
+      </div>)}
       {purchase && <PurchaseResult key={purchase.id} purchase={purchase} demo={!!data?.demo_mode} busy={busy} onUpdate={update}/>}
-      {!pending.length && <><section className={styles.panel}>
-        <h2 className={styles.step}><span>۱</span> بسته‌ات را انتخاب کن</h2>
-        {packages.length > 0 && <ConversionExposure surface="credits"/>}
-        <fieldset className={styles.choices} disabled={busy || !!pending.length || uncertain} aria-label="انتخاب بسته">
-          {packages.map(item=><label className={`${styles.choice} ${styles.packageChoice}`} key={item.id}><input type="radio" name="credit-package" value={item.id} checked={selected===item.id} onChange={()=>{setSelected(item.id);intent.current=null;}}/><span><strong>{fa.format(item.message_count)} پیام</strong><small>{item.name}</small><small>{toman(item.price_toman)}</small></span></label>)}
-        </fieldset>
-        {!packages.length && data && <p className={styles.muted}>فعلاً بستهٔ فعالی موجود نیست.</p>}
-        <Link href={boundPreview ? `/pricing#preview=${boundPreview}` : showExamples ? '/pricing#message-examples' : '/pricing'} prefetch={false} className="text-button">
-          {showExamples && !boundPreview ? 'دیدن نمونهٔ پیامک و مقایسهٔ تعرفه‌ها' : 'مقایسهٔ تعرفه‌ها و شرایط'}
-        </Link>
-      </section>
-      <section className={styles.panel}>
-        <h2 className={styles.step}><span>۲</span> روش پرداخت</h2>
-        <fieldset className={styles.choices} disabled={busy || !!pending.length || uncertain} aria-label="انتخاب روش پرداخت">
-          <label className={styles.choice}><input type="radio" name="payment-method" value="gateway" checked={method==='gateway'} disabled={!gateway} onChange={()=>{setMethod('gateway');intent.current=null;setConsent(false);}}/><span><strong>درگاه بانکی</strong><small>{gateway?'فعال‌سازی خودکار بسته':unavailableLabel}</small></span></label>
-          <label className={styles.choice}><input type="radio" name="payment-method" value="card" checked={method==='card'} disabled={!card} onChange={()=>{setMethod('card');intent.current=null;setConsent(false);}}/><span><strong>کارت‌به‌کارت</strong><small>{card?'پس از تأیید ادمین':unavailableLabel}</small></span></label>
-        </fieldset>
-        {paymentStatus === 'closed' && <p className={styles.notice}>خرید فعلاً باز نیست. می‌توانی بسته‌ها را ببینی و از هدیه‌های باقی‌مانده استفاده کنی.</p>}
-        {data?.authenticated ? <><label className={styles.consent}><input type="checkbox" checked={consent} disabled={busy || !!pending.length} onChange={e=>setConsent(e.target.checked)}/><span>اعتبار خرید برای خدمات سایت است و برداشت بانکی ندارد. برگشت هزینهٔ پرداخت پولی به کیف پول انجام می‌شود؛ اعتبار ارسال ناموفق قطعی به بسته برمی‌گردد. <Link href="/privacy">قوانین استفاده</Link> را می‌پذیرم.</span></label>
-          <div className={styles.total}><span>مبلغ نهایی بسته</span><strong>{selectedPackage?toman(selectedPackage.price_toman):'—'}</strong></div>
-          <button className={`button primary ${styles.pay}`} type="button" disabled={busy || !!pending.length || !listReady || !selectedPackage || !consent || !enabled || (expiredPreview && !!boundPreview)} onClick={()=>void buy()}>{busy?<><span className="spinner"/> در حال ثبت…</>:uncertain?'تکرار همان درخواست':method==='card'?'دریافت شمارهٔ کارت و ثبت خرید':data?.demo_mode?'خرید آزمایشی بسته':'پرداخت با درگاه بانکی'}<Icon name="arrow" size={18}/></button>
+      {data && !selectedPackage && <section className={styles.panel}>
+        {!!packageId && <p>این بسته در دسترس نیست.</p>}
+        <Link href={pricingHref} prefetch={false} className={`button primary ${styles.paymentButton}`}>مشاهدهٔ بسته‌ها و تعرفه‌ها <Icon name="arrow" size={18}/></Link>
+        {!data.authenticated && <AuthGate purpose="برای دیدن اعتبار و خریدهای قبلی، شمارهٔ خودت را تأیید کن."/>}
+      </section>}
+      {selectedPackage && !pending.length && <section className={styles.panel}>
+        <ConversionExposure surface="credits"/>
+        <div className={styles.checkoutSummary}>
+          <div><h2>{selectedPackage.name}</h2><p>{fa.format(selectedPackage.message_count)} پیام</p></div>
+          <strong>{toman(selectedPackage.price_toman)}</strong>
+        </div>
+        {paymentStatus !== 'available' && <p className={styles.notice}>{paymentStatus === 'closed'
+          ? 'پرداخت برای این بسته فعلاً در دسترس نیست.' : 'وضعیت روش پرداخت هنوز مشخص نیست.'}</p>}
+        {gateway && card && <fieldset className={styles.choices} disabled={busy || uncertain} aria-label="روش پرداخت">
+          {(['gateway', 'card'] as const).map(option => <label className={styles.choice} key={option}>
+            <input type="radio" name="payment-method" checked={method===option} onChange={()=>{setMethod(option);intent.current=null;}}/>
+            <strong>{option==='gateway' ? 'درگاه بانکی' : 'کارت‌به‌کارت'}</strong>
+          </label>)}
+        </fieldset>}
+        {data?.authenticated && enabled ? <>
+          <div className={`${styles.checkoutConsent} ${consentError ? styles.consentInvalid : ''}`}>
+            <label className={styles.consent}>
+              <input ref={consentInput} type="checkbox" checked={consent} disabled={busy} aria-invalid={consentError || undefined}
+                aria-describedby={consentError ? 'checkout-consent-error' : undefined}
+                onChange={event=>{setConsent(event.target.checked);if(event.target.checked)setConsentError(false);}}/>
+              <span><strong>شرایط استفاده را می‌پذیرم.</strong><small>اعتبار خرید برای خدمات سایت است و برداشت بانکی ندارد. برگشت هزینه به کیف پول انجام می‌شود.</small></span>
+            </label>
+            <Link href="/privacy" className="text-button" prefetch={false}>متن کامل شرایط</Link>
+          </div>
+          {consentError && <p id="checkout-consent-error" className={styles.consentWarning} role="alert"><Icon name="info" size={19}/> برای ادامه، تیک پذیرش شرایط را بزن.</p>}
+          <button className={`button primary ${styles.pay} ${styles.paymentButton}`} type="button"
+            disabled={busy || !listReady || (expiredPreview && !!boundPreview)} onClick={()=>void buy()}>
+            {busy?<><span className="spinner"/> در حال ثبت…</>:uncertain?'تکرار همان درخواست':method==='card'?'دریافت شمارهٔ کارت':data?.demo_mode?'پرداخت آزمایشی':'پرداخت بانکی'}
+            <Icon name="arrow" size={18}/>
+          </button>
           {!listReady && <button className="text-button" type="button" disabled={busy} onClick={()=>void load()}>دریافت وضعیت خریدهای قبلی</button>}
-          <p className={styles.muted}>{method==='card'?'رسید را در بله یا تلگرام برای پشتیبانی می‌فرستی؛ پس از تأیید، اعتبار اضافه می‌شود.':'بعد از تأیید خودِ درگاه، بسته خودکار فعال می‌شود؛ ارسال رسید مانع فعال‌شدن آن نیست.'}</p></> : paymentStatus === 'available' ? <AuthGate purpose="برای خرید بسته، شمارهٔ خودت را تأیید کن."/> : data && <details className={styles.priorLogin}>
-          <summary>پیگیری خرید قبلی</summary>
-          <AuthGate purpose="برای دیدن خریدهای قبلی، شمارهٔ خودت را تأیید کن."/>
-        </details>}
-      </section>
-      </>}
+        </> : !data?.authenticated && paymentStatus === 'available' && <AuthGate purpose="برای خرید بسته، شمارهٔ خودت را تأیید کن."/>}
+        <Link href={pricingHref} prefetch={false} className="text-button">بازگشت به تعرفه‌ها</Link>
+      </section>}
     </div>
-    <aside className={styles.stack}>
+    {!packageId && <aside className={styles.stack}>
       {data?.authenticated && <section className={styles.balance}><h2>موجودی پیام‌های تو</h2><div className={styles.balances}><p>ارسال رایگان<strong>{data.unlimited_free_sends ? "نامحدود" : fa.format(data.free_sends_remaining??0)}</strong></p><p>اعتبار بسته<strong>{fa.format(data.purchased_sends_remaining??0)}</strong></p></div></section>}
-      <section className={styles.panel}><Icon name="heart" size={27}/><h3>هدیه‌ها سر جای خودشان‌اند</h3><p className={styles.muted}>{data?.unlimited_free_sends ? "تا وقتی ارسال رایگان نامحدود این حساب فعال است، هدیه و اعتبار بسته مصرف نمی‌شوند." : "اول هدیه‌های باقی‌مانده مصرف می‌شوند، بعد اعتبار بسته. هر ارسال، حتی پیامک چندبخشی، یک اعتبار دارد."}</p><Link href="/#compose" className="text-button">برگشت به نوشتن پیام <Icon name="arrow" size={16}/></Link></section>
-      {purchases.length>0 && <details className={styles.history}><summary>خریدهای اخیر من</summary>{purchases.slice(0,12).map(item=><button type="button" disabled={busy} key={item.id} onClick={()=>setPurchase(item)}>{item.name} · {fa.format(item.message_count)} پیام<span>{statuses[item.status]||'در حال بررسی'} · {toman(item.amount_toman)}</span></button>)}</details>}
-    </aside>
+      {purchases.length>0 && <details className={styles.history}><summary>خریدهای اخیر من</summary>{purchases.slice(0,12).map(item=>{
+        const label = <>{item.name} · {fa.format(item.message_count)} پیام<span>{statuses[item.status]||'در حال بررسی'} · {toman(item.amount_toman)}</span></>;
+        return item.payment_method==='card' ? <button type="button" disabled={busy} key={item.id} onClick={()=>setPurchase(item)}>{label}</button>
+          : <Link key={item.id} href={paymentReceiptHref({ kind:'purchase', id:item.id })} prefetch={false}>{label}</Link>;
+      })}</details>}
+    </aside>}
   </div>;
 }
 
@@ -216,7 +233,7 @@ function PurchaseResult({purchase,demo,busy,onUpdate}:{purchase:CreditPurchase;d
       </form>}
     </div>}
     <p className={styles.muted} aria-live="polite">{copied}</p>
-    <div className={styles.statusActions}>{purchase.redirect_url && purchase.status==='pending' && <a className="button primary" referrerPolicy="origin" href={approvedPaymentRedirect(purchase.redirect_url,demo)}>ادامهٔ همان پرداخت</a>}
+    <div className={styles.statusActions}>
       <button type="button" className="button ghost" disabled={busy} onClick={()=>void onUpdate(purchase)}>بررسی وضعیت</button>
       {active && <button type="button" className="button ghost" disabled={busy} onClick={()=>{if(window.confirm('فقط اگر وجهی واریز نکرده‌ای، درخواست را لغو کن. لغو شود؟'))void onUpdate(purchase,'/cancel-card',{});}}>واریز نکردم؛ لغو درخواست</button>}
       {purchase.status==='credited' && purchase.resume_status==='unavailable' && <p>اعتبار بسته در حسابت ثبت شده. برای ارسال، پیش‌نمایش تازه بساز.</p>}

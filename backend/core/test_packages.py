@@ -123,7 +123,7 @@ class PackageTests(TestCase):
         self.assertEqual(CreditEntry.objects.get().units, 3)
         self.assertFalse(Outbox.objects.exists())
         callback = self.client.get('/api/v1/payments/return/zarinpal', {'Authority': attempt.authority, 'Status': 'NOK'})
-        self.assertIn('/credits?purchase='+str(purchase.pk), callback['Location'])
+        self.assertIn('/payments/receipt?purchase='+str(purchase.pk), callback['Location'])
 
     @override_settings(DEMO_MODE=False, PAYMENT_BACKEND='zarinpal', PROVIDER_ENVIRONMENT='live')
     def test_lost_request_and_fake_callback_never_grant_or_repeat_request(self):

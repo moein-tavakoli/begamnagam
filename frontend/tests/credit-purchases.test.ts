@@ -36,7 +36,7 @@ test('the price list and review use only payment methods available on the websit
 test('only a valid opaque preview ID survives review, selection and a confirmed purchase', () => {
   const id = '4bcc5714-3791-46c4-8595-d574fe953e88';
   assert.equal(creditCheckoutHref(id, 2), `/credits?package=2#preview=${id}`);
-  assert.equal(creditCheckoutHref(id), `/credits#preview=${id}`);
+  assert.equal(creditCheckoutHref(id), `/pricing#preview=${id}`);
   assert.equal(checkoutPreviewId(`#preview=${id}`), id);
   assert.equal(checkoutPreviewId('#preview=https://elsewhere.test'), null);
   assert.equal(creditCheckoutHref('invalid', 2), '/credits?package=2');

@@ -39,7 +39,9 @@ def topup_data(topup):
     attempt = PaymentAttempt.objects.filter(wallet_topup=topup).defer('zibal_merchant').first()
     status = 'credited' if topup.credited_at else attempt.status if attempt else 'unknown'
     return {'id': str(topup.pk), 'amount_toman': topup.amount_toman, 'status': status,
-        'created_at': topup.created_at, 'redirect_url': attempt.redirect_url if attempt and status == 'pending' else None}
+        'created_at': topup.created_at, 'credited_at': topup.credited_at,
+        'payment_reference': attempt.provider_reference if attempt and attempt.status == 'verified' else None,
+        'redirect_url': attempt.redirect_url if attempt and status == 'pending' else None}
 
 
 def movement(account, kind, amount, environment, **source):

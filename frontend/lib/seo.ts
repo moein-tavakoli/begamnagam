@@ -207,9 +207,9 @@ export function sitemapEntries(env: SeoEnvironment = defaultEnvironment()): Meta
 export function robotsRules(env: SeoEnvironment = defaultEnvironment()): MetadataRoute.Robots {
   const { baseUrl, indexable } = getSeoConfig(env);
   return {
-    // Allow HTML crawling so crawlers can read noindex, including on private pages.
+    // Let crawlers see noindex on staff pages without listing their URLs.
     rules: [
-      { userAgent: "*", allow: "/", disallow: ["/api/", "/admin/", "/manage", "/static/admin/"] },
+      { userAgent: "*", allow: "/", disallow: ["/api/"] },
       indexable
         ? { userAgent: [...aiSearchAgents], allow: "/", disallow: [...aiPrivatePaths] }
         : { userAgent: [...aiSearchAgents], disallow: "/" },
@@ -223,7 +223,7 @@ export function robotsRules(env: SeoEnvironment = defaultEnvironment()): Metadat
 export const aiSearchAgents = ["OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User"] as const;
 export const aiTrainingAgents = ["GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "CCBot"] as const;
 export const aiPrivatePaths = [
-  "/api/", "/admin/", "/static/admin/", "/manage", "/profile", "/history", "/preferences",
+  "/api/", "/profile", "/history", "/preferences",
   "/invitations", "/credits", "/wallet", "/payments/receipt", "/send", "/try-message", "/r$", "/r?", "/r/", "/offline.html",
 ] as const;
 

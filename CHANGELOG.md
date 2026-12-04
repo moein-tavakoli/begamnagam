@@ -9,6 +9,13 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.15.1 — 2026-12-04 — Remove public staff entry links
+
+- Remove the staff sign-in link from the shared footer and stop listing
+  administrative paths in `robots.txt`.
+- Verified the public pages and direct staff sign-in on desktop and mobile,
+  and checked that staff pages still return `noindex`. This version is local.
+
 ## 3.15.0 — 2026-12-04 — Zibal trust badge on desktop
 
 - Replace the payment placeholder next to Enamad with the official Zibal

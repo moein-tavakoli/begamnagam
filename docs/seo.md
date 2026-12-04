@@ -52,7 +52,7 @@ CSP تصویر اینماد را از `https://trustseal.enamad.ir` و تصوی�
 
 در build انتشار، canonical صفحه‌ها به `https://begamnagam.ir/`، `https://begamnagam.ir/help` ، `https://begamnagam.ir/privacy` ، `https://begamnagam.ir/links`، `https://begamnagam.ir/pricing` و `https://begamnagam.ir/about` اشاره می‌کند. JSON-LD و تصویر اشتراک‌گذاری هم از همین مبدأ ساخته می‌شوند. پس از فعال‌سازی مجاز index، همین شش URL در `https://begamnagam.ir/sitemap.xml` می‌آیند و robots آن را معرفی می‌کند. تنظیم محلی و CT داخلی مبدأ خودشان را نگه می‌دارند.
 
-در هر دو حالت، robots خواندن HTML را مجاز می‌گذارد تا موتور جست‌وجو `noindex` صفحه‌ها را ببیند؛ مسیرهای `/api/`، `/admin/` و `/static/admin/` منع می‌شوند. در حالت پیش‌فرض، نشانی sitemap هم در robots معرفی نمی‌شود. محافظت از index بر پایهٔ `noindex` است؛ احراز هویت و محدودیت دسترسی نیز مستقل برقرارند.
+در هر دو حالت، قواعد عمومی `robots.txt` خواندن HTML را مجاز و `/api/` را مسدود می‌کنند. نشانی‌های مدیریت در پیوندهای عمومی و `robots.txt` فهرست نمی‌شوند. پاسخ صفحات مدیریت هدر `noindex, nofollow` دارد و عملیات پنل به احراز هویت و مجوز نیاز دارد. در حالت پیش‌فرض، نشانی sitemap در robots معرفی نمی‌شود.
 
 ## محیط توسعه و ساخت انتشار
 
@@ -76,7 +76,7 @@ docker build \
 
 1. `npm test` و `npm run typecheck` را در `frontend/` اجرا کنید؛ بررسی خروجی واقعی production به `npm run build` جداگانه با env مقصد نیاز دارد.
 2. HTML صفحه‌های عمومی را بررسی کنید: عنوان/توضیح، یک canonical مطلق به همان مبدأ، URL تصویر اشتراک‌گذاری، زبان فارسی و JSON-LD معتبر. URL خصوصی، توکن و اطلاعات کاربر نباید در خروجی باشند.
-3. در demo، صفحات باید `noindex` و sitemap خالی باشد؛ `robots.txt` باید خواندن HTML را مجاز، API/admin را منع و نشانی sitemap را حذف کند. در image عمومیِ مجاز، sitemap باید دقیقاً شش URL عمومی با canonical هماهنگ داشته باشد و در robots معرفی شود؛ مسیرهای خصوصی باید همچنان `noindex` باشند.
+3. در demo، صفحات باید `noindex` و sitemap خالی باشد. قواعد عمومی `robots.txt` باید خواندن HTML را مجاز و API را مسدود کنند. در image عمومیِ مجاز، sitemap باید دقیقاً شش URL عمومی با canonical هماهنگ داشته باشد و robots به آن پیوند دهد. هیچ‌یک از این خروجی‌ها نباید نشانی مدیریت را فهرست کند.
 4. JSON-LD عمومی را با [Schema Markup Validator](https://validator.schema.org/) و در صورت پشتیبانی نوع داده، [Rich Results Test](https://search.google.com/test/rich-results) بررسی کنید. برای سایت خصوصی، کد عمومیِ بدون اطلاعات کاربر را برای بررسی وارد کنید.
 5. پس از انتشار مجاز، مالکیت دامنه را در Search Console تأیید، sitemap را ارسال و canonical/indexing را با URL Inspection بررسی کنید. دادهٔ ساختاریافته نمایش rich result یا رتبه را تضمین نمی‌کند.
 

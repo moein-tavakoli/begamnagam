@@ -22,14 +22,17 @@ Historical release reports below contain deployment evidence and limitations.
 - Remove the staff sign-in link from the shared footer and stop listing
   administrative paths in `robots.txt`.
 - Verified the public pages and direct staff sign-in on desktop and mobile,
-  and checked that staff pages still return `noindex`. This version is local.
+  and checked that staff pages still return `noindex`.
+- Deployed on 2026-12-04 with the Zibal badge from 3.15.0 after PR #20
+  passed CI. Preserved the existing PostgreSQL instance and applied no migrations.
+  [Deployment evidence](docs/deployments/ct115-3.15.1.json).
 
 ## 3.15.0 — 2026-12-04 — Zibal trust badge on desktop
 
 - Replace the payment placeholder next to Enamad with the official Zibal
   badge. Load its script at desktop widths and link to domain verification.
 - Verified badge placement, mobile exclusion and return navigation with the
-  provider's script and image in a browser fixture. This version is local.
+  provider's script and image in a browser fixture. Released in 3.15.1.
 
 ## 3.14.1 — 2026-12-04 — Orange home action in dark mode
 

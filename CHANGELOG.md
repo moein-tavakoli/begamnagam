@@ -9,6 +9,14 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.16.0 — 2026-12-04 — Remove uncertain SMS rows from management lists
+
+- Let staff remove an uncertain SMS from the regular management lists and find
+  it under a separate filter while reconciliation continues. Record the action
+  separately from delivery state and customer history.
+- Verified with PostgreSQL and Redis, frontend checks and desktop/mobile
+  browser fixtures. This version is local.
+
 ## 3.15.1 — 2026-12-04 — Remove public staff entry links
 
 - Remove the staff sign-in link from the shared footer and stop listing

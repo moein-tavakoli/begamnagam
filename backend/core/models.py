@@ -591,6 +591,7 @@ class MessageDelivery(models.Model):
     submission_key = models.UUIDField(default=uuid.uuid4, unique=True)
     local_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)
     checked_at = models.DateTimeField(null=True, blank=True)
+    staff_hidden_at = models.DateTimeField(null=True, blank=True, editable=False)
     environment = models.CharField(max_length=8, default="demo")
     provider = models.CharField(max_length=24, default="demo")
     provider_reference = models.CharField(max_length=128, blank=True)

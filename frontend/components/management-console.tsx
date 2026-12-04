@@ -35,6 +35,7 @@ import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
+import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -181,7 +182,7 @@ function StaffConsole({children,supportIdentity,supportMemory}:{children:ReactNo
       {allowed&&(route.userId?<UserActivity key={`${route.userId}-${epoch}`} userId={route.userId} permissions={permissions} resources={session?.resources||[]} onFailure={failed}/>:active==='staff'?<ManagementStaff view={pathname.endsWith('/roles')?'roles':'employees'} onFailure={failed}/>:active==='changelog'?<ManagementChangelog onFailure={failed}/>:active==='examples'?<ExampleSettings onFailure={failed}/>:active==='support'?<SupportInbox onFailure={supportFailure} memory={supportMemory}/>:active==='dashboard'?<Dashboard key={`dashboard-${epoch}`} canOperate={permissions.includes('operate_safety')} onAction={setAction} onFailure={failed}/>:active==='limits'?<Limits canManageMonitoringAccess={permissions.includes('manage_monitoring_access')} canManageZibal={permissions.includes('manage_zibal_settings')} onFailure={failed}/>:active==='sms-template'?<SmsTemplateSettings onFailure={failed} memory={smsTemplateMemory} canManageKavenegarKey={permissions.includes('manage_kavenegar_key')}/>:active==='ai'?<AISettings onFailure={failed}/>:active==='manual-settings'?<ManualPaymentSettings onFailure={failed}/>:active==='packages'?<PackageSettings onFailure={failed}/>:active&&<Records key={`${active}-${epoch}`} resource={active} permissions={permissions} onAction={setAction} onFailure={failed}/>)}
       {children}
       {action && (action.paymentReview ? <PaymentReviewDialog action={{ ...action, paymentReview: action.paymentReview }} {...actionHandlers}/>
-        : action.deliverySource ? <DeliveryRecheckDialog action={action} {...actionHandlers}/>
+        : action.name === 'recheck_sms_delivery' ? <DeliveryRecheckDialog action={action} {...actionHandlers}/>
         : ['grant_package','approve_card','reject_card'].includes(action.name) ? <ManualPaymentDialog action={action} {...actionHandlers}/>
         : <ActionDialog action={action} {...actionHandlers}/>)}
   </>;
@@ -326,6 +327,7 @@ function ActionDialog({ action, onClose, onComplete, onFailure }: { action: Mana
   const [report, setReport] = useState<{ details: string; reviewed_text: string; reason: string; status: string } | null>(null);
   const [texts, setTexts] = useState<MessageTexts | null>(null);
   const archiving = action.name === 'archive_unknown_outbox';
+  const dismissing = action.name === 'dismiss_unknown_delivery';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget); setBusy(true); setError("");
     try {
@@ -335,7 +337,12 @@ function ActionDialog({ action, onClose, onComplete, onFailure }: { action: Mana
         ...(action.name === 'account_limits' ? { values: countValues } : {}) };
       if (action.name === "review") setReport(await api(`/manage/reports/${action.object_id}/review`, { method: "POST", body: values }));
       else if (action.name === "message_texts") setTexts(await api(`/manage/orders/${action.object_id}/texts`, { method: "POST", body: values }));
-      else { await api("/manage/actions", { method: "POST", body: values }); onComplete(); }
+      else {
+        const path = dismissing ? '/manage/deliveries/dismiss' : '/manage/actions';
+        const payload = dismissing ? { source: action.deliverySource, record_id: action.object_id } : values;
+        await api(path, { method: 'POST', body: payload });
+        onComplete();
+      }
     } catch (e) { setError(errorMessage(e)); onFailure(e); } finally { setBusy(false); }
   }
   return <ManagementDialog title={action.label} onClose={onClose} busy={busy}>
@@ -345,8 +352,10 @@ function ActionDialog({ action, onClose, onComplete, onFailure }: { action: Mana
       {action.name==='account_limits'&&<Box component="fieldset" disabled={busy} sx={{border:0,p:0,m:0,minWidth:0}}><Stack spacing={3}><Alert severity="info">تنظیم فقط برای همین حساب است. تعداد نامحدود، اعتبار پیام یا کنترل‌های محتوا و گیرنده را حذف نمی‌کند.</Alert><AccountLimitInput name="sender_daily_limit" label="سقف تعداد ارسال در ۲۴ ساعت" value={action.accountLimits?.sender_daily_limit??null}/><AccountLimitInput name="rewrite_daily_limit" label="بازنویسی در روز" value={action.accountLimits?.rewrite_daily_limit??null}/></Stack></Box>}
       {action.name==='confirm_refund'&&<><Alert severity="warning">ابتدا بازپرداخت را خارج از سایت انجام دهید؛ این اقدام فقط ثبت سند است.</Alert><ManagementInput label="مرجع سند بازپرداخت" name="reference" minLength={3} maxLength={100} required/></>}
       {archiving && <Alert severity="warning">این مورد از صف فعال و استعلام خودکار خارج می‌شود. نتیجهٔ نامعلوم و سابقهٔ ارسال برای پیگیری حفظ می‌شوند.</Alert>}
-      <ManagementButton disabled={busy} startIcon={archiving ? <ArchiveOutlined/> : ['message_texts','review'].includes(action.name) ? <VisibilityOutlined/> : <CheckCircleOutline/>}>
-        {busy ? 'در حال ثبت…' : archiving ? 'بایگانی مورد' : action.name === 'message_texts' ? 'ثبت مشاهده و نمایش متن‌ها' : action.name === 'review' ? 'ثبت مشاهده و بازکردن پرونده' : 'تأیید و ثبت اقدام'}
+      {dismissing && <Alert severity="warning">ردیف به فیلتر «حذف‌شده از فهرست» منتقل می‌شود. پیگیری نتیجهٔ ارسال و سابقهٔ مالی برقرار می‌ماند.</Alert>}
+      <ManagementButton disabled={busy} color={dismissing ? 'error' : undefined}
+        startIcon={dismissing ? <DeleteOutlineRounded/> : archiving ? <ArchiveOutlined/> : ['message_texts','review'].includes(action.name) ? <VisibilityOutlined/> : <CheckCircleOutline/>}>
+        {busy ? 'در حال ثبت…' : dismissing ? action.label : archiving ? 'بایگانی مورد' : action.name === 'message_texts' ? 'ثبت مشاهده و نمایش متن‌ها' : action.name === 'review' ? 'ثبت مشاهده و بازکردن پرونده' : 'تأیید و ثبت اقدام'}
       </ManagementButton>
     </Stack>}
   </ManagementDialog>;
@@ -433,7 +442,7 @@ function RowActions({ resource, row, permissions, onAction, tabIndex=0 }: { reso
         <MenuItem key="invitations" component={Link} href={managementUserHref(row.record_id, "invitations")} onClick={close}><ListItemIcon><ManagementIcon name="invitations"/></ListItemIcon>دعوت‌های کاربر</MenuItem>,
       ]}
       {actions.map(item => <MenuItem key={item.name} onClick={() => { close(); onAction(item); }}>
-        <ListItemIcon>{item.name === 'archive_unknown_outbox' ? <ArchiveOutlined/> : item.deliverySource ? <RefreshRounded/> : <SettingsOutlined/>}</ListItemIcon>
+        <ListItemIcon>{item.name === 'dismiss_unknown_delivery' ? <DeleteOutlineRounded/> : item.name === 'archive_unknown_outbox' ? <ArchiveOutlined/> : item.name === 'recheck_sms_delivery' ? <RefreshRounded/> : <SettingsOutlined/>}</ListItemIcon>
         {item.label}
       </MenuItem>)}
     </Menu>

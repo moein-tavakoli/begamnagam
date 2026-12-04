@@ -37,7 +37,7 @@ async function exercise(browser, width, mode) {
       if (url.pathname === api && request.method() === 'GET') return route.fulfill({ json: { mode, groups, recent } });
       if (url.pathname === api + '/preview') {
         return route.fulfill({ json: {
-          ...body, token: `review-${calls.length}-۱`, mode, segments: 2,
+          ...body, token: mode === 'disabled' ? null : `review-${calls.length}-۱`, mode, segments: 2,
           message: `بگم نگم\n${body.message}\nلغو دریافت: https://begamnagam.ir/preferences`,
           recipient_count: groups.find(group => group.key === body.group).recipient_count,
         } });
@@ -76,8 +76,22 @@ async function exercise(browser, width, mode) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
     if (mode === 'disabled') {
-      assert.equal(await preview.isEnabled(), false);
-      assert.equal(calls.some(call => call.path.startsWith(api) && call.method !== 'GET'), false);
+      for (const group of groups) {
+        await recipient.selectOption(group.key);
+        const draftText = `ویرایش متن ${group.label}`;
+        await draft.fill(draftText);
+        await preview.click({ timeout: 5000 });
+        const dialog = page.getByRole('dialog', { name: 'پیش‌نمایش پیامک' });
+        await dialog.getByText(draftText, { exact: false }).waitFor();
+        assert.equal(await dialog.getByRole('button', { name: /ارسال واقعی|ارسال آزمایشی به/ }).count(), 0);
+        await dialog.getByRole('button', { name: 'بازگشت به ویرایش' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await draft.inputValue(), draftText);
+      }
+      assert.deepEqual(calls.filter(call => call.path.endsWith('/preview')).map(call => call.body.group),
+        groups.map(group => group.key));
+      assert.equal(calls.some(call => call.path === api && call.method !== 'GET'), false);
+      assert.deepEqual(errors, []);
       return;
     }
 
@@ -119,6 +133,7 @@ async function exercise(browser, width, mode) {
   try {
     await exercise(browser, 1440, 'demo');
     await exercise(browser, 375, 'demo');
+    await exercise(browser, 1440, 'disabled');
     await exercise(browser, 375, 'disabled');
     console.log('SMS broadcast browser checks passed on desktop and mobile.');
   } finally {

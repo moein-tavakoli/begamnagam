@@ -46,13 +46,17 @@ GROUPS = {
 def mode():
     if settings.DEMO_MODE:
         return 'demo' if settings.SMS_BACKEND == 'console' else 'disabled'
-    if (settings.ADMIN_SMS_ENABLED and live_sms_available()
-            and 0 < policy().sms_max_cost_rial <= settings.ADMIN_SMS_DAILY_BUDGET_RIAL):
-        try:
-            if valid_api_key(current_api_key()):
-                return 'live'
-        except ProviderRejected:
-            pass
+    if not settings.ADMIN_SMS_ENABLED or not live_sms_available():
+        return 'disabled'
+    cost_ceiling = policy().sms_max_cost_rial
+    if cost_ceiling <= 0 or (not settings.ADMIN_SMS_DAILY_BUDGET_UNLIMITED
+                            and cost_ceiling > settings.ADMIN_SMS_DAILY_BUDGET_RIAL):
+        return 'disabled'
+    try:
+        if valid_api_key(current_api_key()):
+            return 'live'
+    except ProviderRejected:
+        pass
     return 'disabled'
 
 
@@ -163,14 +167,19 @@ def preview(request):
     data = body(request)
     if set(data) != {'group', 'message'}:
         raise APIError('invalid_input', 'گروه و متن پیامک را وارد کنید.', 422)
-    environment = active_mode()
     group = requested_group(data['group'])
     message = clean_message(data['message'])
     limited('admin-sms-preview', str(request.user.pk), 8, 60)
-    recipients = audience_rows(group, environment)
+    full = render_message(message)
+    send_mode = mode()
+    result = dict(group=group, token=None, message=full, segments=sms_segments(full), mode=send_mode)
+    if send_mode == 'disabled':
+        environment = 'demo' if settings.DEMO_MODE else 'live'
+        return dict(result, recipient_count=audience(group, environment).count())
+    recipients = audience_rows(group, send_mode)
     if not recipients:
-        raise APIError('admin_sms_no_recipients', 'مخاطب واجد شرایطی در این گروه وجود ندارد.', 409)
-    if environment == 'live' and message != GROUPS[group][2]:
+        return dict(result, recipient_count=0)
+    if send_mode == 'live' and message != GROUPS[group][2]:
         try:
             config = review_settings()
             reserve_review(request.user, config, administrative=True)
@@ -179,12 +188,10 @@ def preview(request):
             raise APIError('admin_sms_text_invalid', 'متن ویرایش‌شده در بازبینی تأیید نشد.', 422) from None
         except (GapGPTUnavailable, APIError):
             raise APIError('admin_sms_review_unavailable', 'بازبینی متن ویرایش‌شده فعلاً در دسترس نیست.', 409) from None
-    full = render_message(message)
-    token = signing.dumps(dict(id=uuid.uuid4().hex, actor=request.user.pk, group=group, mode=environment,
+    token = signing.dumps(dict(id=uuid.uuid4().hex, actor=request.user.pk, group=group, mode=send_mode,
                                draft=message_digest(message), message=message_digest(full),
                                audience=audience_digest(recipients)), salt=PREVIEW_SALT)
-    return dict(group=group, token=token, message=full, recipient_count=len(recipients),
-                segments=sms_segments(full), mode=environment)
+    return dict(result, token=token, recipient_count=len(recipients))
 
 
 @sensitive_variables('data', 'full', 'recipients', 'token')

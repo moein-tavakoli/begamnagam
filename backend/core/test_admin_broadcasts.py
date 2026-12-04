@@ -82,6 +82,30 @@ class AdminBroadcastTests(TestCase):
         guarded.force_login(self.staff)
         self.assertEqual(guarded.post(self.path+'/preview', {}).status_code, 403)
 
+    @override_settings(DEMO_MODE=False, SMS_RECIPIENT_POLICY='all', ADMIN_SMS_ENABLED=False)
+    def test_disabled_delivery_still_previews_edited_messages_without_issuing_send_tokens(self):
+        groups = self.client.get(self.path).json()['groups']
+        with patch('core.admin_broadcasts.reserve_review') as reserve, patch('core.admin_broadcasts.review_admin_notice') as review:
+            for group in groups:
+                result = self.preview(group['key'], self.text)
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json()['mode'], 'disabled')
+                self.assertEqual(result.json()['recipient_count'], 1)
+                self.assertIn(self.text, result.json()['message'])
+                self.assertIsNone(result.json()['token'])
+            reserve.assert_not_called()
+            review.assert_not_called()
+        self.assertEqual(self.confirm(None).status_code, 409)
+        self.assertFalse(m.AdminSMSBroadcast.objects.exists())
+        self.assertFalse(m.AdminSMSDelivery.objects.exists())
+
+    def test_empty_audience_can_preview_without_a_send_token(self):
+        m.RecipientState.objects.create(phone_hash=self.member.phone_hash, blocked=True)
+        result = self.preview()
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()['recipient_count'], 0)
+        self.assertIsNone(result.json()['token'])
+
     def test_enqueue_seals_preview_recipient_set_and_same_token_is_idempotent(self):
         review = self.preview()
         self.assertEqual(review.status_code, 200)
@@ -176,6 +200,28 @@ class AdminBroadcastTests(TestCase):
         self.assertEqual(m.AdminSMSDelivery.objects.get().status, 'pending')
 
     @override_settings(DEMO_MODE=False, SMS_BACKEND='kavenegar', ADMIN_SMS_ENABLED=True,
+        ADMIN_SMS_DAILY_BUDGET_UNLIMITED=True, ADMIN_SMS_DAILY_BUDGET_RIAL=0, SMS_MAX_COST_RIAL=200,
+        PROVIDER_DAILY_BUDGET_UNLIMITED=True, PROVIDER_NETWORK_MODE='external', PROVIDER_ENVIRONMENT='live',
+        LIVE_PROVIDERS_ENABLED=True, SMS_RECIPIENT_POLICY='all', KAVENEGAR_API_KEY='isolated-key')
+    def test_unlimited_admin_sms_still_reserves_cost_per_recipient(self):
+        from .admin_sms_delivery import submit
+
+        self.account(2)
+        self.assertEqual(self.client.get(self.path).json()['mode'], 'live')
+        with override_settings(SMS_MAX_COST_RIAL=0):
+            self.assertEqual(self.client.get(self.path).json()['mode'], 'disabled')
+        with patch('core.admin_broadcasts.reserve_review'), patch('core.admin_broadcasts.review_admin_notice'):
+            preview = self.preview().json()
+        self.assertEqual(self.confirm(preview['token']).status_code, 200)
+        with patch('core.admin_sms_delivery.Kavenegar.submit', return_value=SMSResult('accepted', '123', 90)) as send:
+            for item in m.AdminSMSDelivery.objects.order_by('pk'):
+                submit(item.pk)
+        self.assertEqual(send.call_count, 2)
+        charges = m.SpendReservation.objects.filter(kind='admin_sms', amount_rial=200, actual_rial=90)
+        self.assertEqual(charges.count(), 2)
+        self.assertEqual(m.SpendBudget.objects.get().reserved_rial, 400)
+
+    @override_settings(DEMO_MODE=False, SMS_BACKEND='kavenegar', ADMIN_SMS_ENABLED=True,
         ADMIN_SMS_DAILY_BUDGET_RIAL=200, SMS_MAX_COST_RIAL=200, PROVIDER_DAILY_BUDGET_UNLIMITED=True,
         PROVIDER_NETWORK_MODE='external', PROVIDER_ENVIRONMENT='live', LIVE_PROVIDERS_ENABLED=True,
         SMS_RECIPIENT_POLICY='all', KAVENEGAR_API_KEY='isolated-key')
@@ -232,7 +278,11 @@ class AdminBroadcastTests(TestCase):
         self.assertEqual(item.last_error_code, 'operator_unavailable')
         provider.assert_not_called()
 
-    @override_settings(DEMO_MODE=False, SMS_BACKEND='kavenegar', ADMIN_SMS_ENABLED=False)
-    def test_live_feature_defaults_to_disabled(self):
-        self.assertEqual(self.client.get(self.path).json()['mode'], 'disabled')
-        self.assertEqual(self.preview().status_code, 409)
+    def test_turning_off_delivery_rejects_an_existing_send_token(self):
+        token = self.preview().json()['token']
+        with override_settings(SMS_BACKEND='disabled'):
+            self.assertEqual(self.client.get(self.path).json()['mode'], 'disabled')
+            result = self.confirm(token)
+        self.assertEqual(result.status_code, 409)
+        self.assertEqual(result.json()['error']['code'], 'admin_sms_disabled')
+        self.assertFalse(m.AdminSMSBroadcast.objects.exists())

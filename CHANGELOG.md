@@ -9,6 +9,17 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.19.0 — 2026-12-04 — Preview administrative SMS independently of delivery
+
+- Let staff preview edited or default messages for any of the three audiences,
+  including empty audiences and sites with sending disabled. Issue a confirmation
+  token only when sending is available and the audience contains recipients.
+- Allow an explicitly authorized release to remove the dedicated daily cap for
+  administrative SMS. Keep per-call cost reservations and the cost-overrun halt.
+  [Management workflow and API](docs/admin-sms.fa.md)
+- Verified with PostgreSQL and Redis provider tests, frontend tests, TypeScript,
+  a production build, and desktop and mobile checks of all three audiences.
+
 ## 3.18.0 — 2026-12-04 — Administrative SMS to customer groups
 
 - Give authorized staff editable SMS defaults for eligible customers, customers without

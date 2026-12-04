@@ -37,11 +37,11 @@ type BroadcastPage = {
 };
 type Preview = {
   group: GroupKey;
-  token: string;
+  token: string | null;
   message: string;
   recipient_count: number;
   segments: number;
-  mode: SendMode;
+  mode: BroadcastPage['mode'];
 };
 type RequestKind = 'load' | 'preview' | 'send';
 
@@ -102,7 +102,7 @@ export function ManagementSmsBroadcast({ onFailure }: { onFailure: (error: unkno
   const audience = data?.groups.find(group => group.key === selected) ?? data?.groups[0];
   const message = audience ? drafts[audience.key] ?? audience.default_message : '';
   const unavailable = data?.mode === 'disabled';
-  const canPreview = audience && !unavailable && !pending && !!message.trim() && audience.recipient_count > 0;
+  const canPreview = audience && !pending && !!message.trim();
   const sendFailure = failure?.kind === 'send' ? failure : null;
   const requiresNewReview = sendFailure?.error instanceof ApiError && invalidReviewCodes.includes(sendFailure.error.code);
   const currentPreview = preview && preview.group === audience?.key && preview.mode === data?.mode ? preview : null;
@@ -139,7 +139,8 @@ export function ManagementSmsBroadcast({ onFailure }: { onFailure: (error: unkno
   }
 
   function confirm() {
-    if (!reviewOpen || !currentPreview || requiresNewReview || currentPreview.recipient_count < 1) return;
+    if (!reviewOpen || !currentPreview?.token || currentPreview.mode === 'disabled'
+        || requiresNewReview || currentPreview.recipient_count < 1) return;
     void run<{ broadcast: Broadcast }>('send', endpoint, ({ broadcast }) => {
       setData(current => current && {
         ...current,
@@ -156,7 +157,7 @@ export function ManagementSmsBroadcast({ onFailure }: { onFailure: (error: unkno
 
   return <>
     {data?.mode === 'demo' && <Alert severity="info">ارسال در حالت آزمایشی شبیه‌سازی می‌شود.</Alert>}
-    {unavailable && <Alert severity="warning">ارسال پیامک مدیریتی در این محیط غیرفعال است.</Alert>}
+    {unavailable && <Alert severity="info">ویرایش و پیش‌نمایش در دسترس است. ثبت ارسال فعلاً غیرفعال است.</Alert>}
     {failure?.kind === 'load' && <Alert severity="error" action={refresh}>{errorMessage(failure.error)}</Alert>}
     {confirmation && <Alert severity="success">{confirmation === 'demo'
       ? 'درخواست ارسال آزمایشی ثبت شد.' : 'درخواست ارسال پیامک ثبت شد.'}</Alert>}
@@ -232,18 +233,20 @@ export function ManagementSmsBroadcast({ onFailure }: { onFailure: (error: unkno
         whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', unicodeBidi: 'plaintext',
         bgcolor: 'action.hover', borderRadius: 2, p: 2,
       }}>{currentPreview.message}</Typography>
+      {currentPreview.recipient_count === 0 && <Alert severity="info">این گروه مخاطب واجد شرایطی ندارد.</Alert>}
       {sendFailure && <Alert severity="error">{errorMessage(sendFailure.error)}</Alert>}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}
         sx={{ alignItems: { sm: 'center' }, justifyContent: 'flex-end' }}>
         <ManagementButton type="button" variant="outlined" autoFocus disabled={pending === 'send'} onClick={closeReview} sx={{ minHeight: 44 }}>
           بازگشت به ویرایش
         </ManagementButton>
-        <ManagementButton type="button" color={currentPreview.mode === 'live' ? 'error' : 'primary'} sx={{ minHeight: 44 }}
+        {currentPreview.token && currentPreview.mode !== 'disabled' && <ManagementButton type="button"
+          color={currentPreview.mode === 'live' ? 'error' : 'primary'} sx={{ minHeight: 44 }}
           disabled={!!pending || requiresNewReview || currentPreview.recipient_count < 1} onClick={confirm}>
           {pending === 'send' ? 'در حال ثبت ارسال…' : sendFailure && !requiresNewReview
             ? 'تلاش دوباره برای ثبت ارسال'
             : `${currentPreview.mode === 'demo' ? 'ارسال آزمایشی به' : 'ارسال واقعی به'} ${managementNumber(currentPreview.recipient_count)} نفر`}
-        </ManagementButton>
+        </ManagementButton>}
       </Stack>
     </ManagementDialog>}
   </>;

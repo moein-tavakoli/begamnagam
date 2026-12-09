@@ -9,6 +9,16 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.20.0 — 2026-12-09 — Restrict gifts to prepared messages
+
+- Add an optional site policy to reserve gifts for unchanged catalog examples
+  backed by reviewed templates. The shared cap starts at one gift per account.
+- Explain when a message needs purchased credit, preserve the reviewed message
+  through the package offer, and recheck gift eligibility at order creation.
+  [Package and gift rules](docs/message-packages.fa.md)
+- Verified the gift, credit, stale preview and refund paths, plus the lock and
+  package link on desktop and a 375-pixel viewport.
+
 ## 3.19.0 — 2026-12-04 — Preview administrative SMS independently of delivery
 
 - Let staff preview edited or default messages for any of the three audiences,

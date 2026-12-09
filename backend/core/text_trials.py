@@ -22,6 +22,9 @@ from .views import body, limit_preview_origin, preview_data
 
 @api(['POST'], authenticated=True)
 def bind(request, trial_id):
+    from .gift_policy import can_use_gift
+    from .limits import policy
+
     data = body(request)
     if set(data) != {'recipient_phone'}:
         raise APIError('invalid_input', 'فقط شمارهٔ گیرنده را وارد کن.', 422)
@@ -70,7 +73,7 @@ def bind(request, trial_id):
         token = issue_grant(preview, recipient_hash, with_reply=REPLY_SLOT in layout)
         preview.full_sms = compose_freeform_sms(preview.generated_body, origin, token, layout=layout, variables=variables)
         preview.recipient_hash = recipient_hash
-        preview.is_free = account.unlimited_free_sends or account.free_sends_remaining > 0
+        preview.is_free = can_use_gift(account, False, policy())
         preview.review_signature = freeform.signature(preview)
         preview.save(update_fields=['full_sms', 'recipient_hash', 'is_free', 'review_signature'])
         attempts = MessageAttempt.objects.filter(preview=preview, owner=request.user, status='accepted')

@@ -91,8 +91,11 @@ def bootstrap(request):
     from .message_tones import choices as tone_choices, resolve as resolve_tone
     from .packages import balance_field, checkout_enabled
     from .conversion_experiments import assignment, catalog
+    from .gift_policy import remaining_prepared_gifts
+    limits = policy()
     data = {"demo_mode": settings.DEMO_MODE, "authenticated": authenticated,
         "identity_requests_enabled": identity_requests_enabled(),
+        "prepared_gifts_only": limits.prepared_gifts_only,
         "price_toman": 0, **public_catalog(freeform=freeform_available(ai)), "rewrite_mode": ai.provider if freeform_available(ai) else 'template', "payment_backend": settings.PAYMENT_BACKEND, "support_contact": settings.SUPPORT_CONTACT,
         "otp_is_real": otp_is_real()}
     data['payment_options'] = payment_options()
@@ -109,6 +112,8 @@ def bootstrap(request):
         data['purchased_sends_remaining'] = getattr(request.user.account, balance_field())
         data["free_sends_total"] = 3 + request.user.account.free_sends_earned_total
         data["free_sends_earned_total"] = request.user.account.free_sends_earned_total
+        if limits.prepared_gifts_only:
+            data['prepared_gifts_remaining'] = remaining_prepared_gifts(request.user.account, limits)
         data["recent_auth"] = timezone.now().timestamp() - request.session.get("phone_verified_at", 0) <= 300
         data["session_identity"] = digest("session-identity:" + request.session.session_key)
         data['message_visibility_revision'] = services.message_visibility_revision(request.user)
@@ -272,6 +277,9 @@ def limit_preview_origin(request, unlimited):
 
 @capture_preview_attempt
 def prepare_preview(request, data, *, text_trial=False, exact_wording=False, preserve_phrase=''):
+    from .gift_policy import can_use_gift
+    from .limits import policy
+
     request._message_attempt_data = data
     if set(data) - {'text', 'category', 'recipient_phone', 'reply_token', 'source_mode', 'payment_method', 'message_tone', 'alternative_token', 'share_token'}:
         raise APIError('invalid_input', 'فقط متن اولیه و شمارهٔ گیرنده را بفرست؛ نتیجهٔ بررسی در سرور تعیین می‌شود.', 422)
@@ -307,6 +315,11 @@ def prepare_preview(request, data, *, text_trial=False, exact_wording=False, pre
         raise APIError('invalid_input', 'روش آماده‌سازی متن معتبر نیست.')
     choosing_alternative = source_mode == 'reviewed_alternative'
     is_reply = 'reply_token' in data
+    limits = policy()
+    prepared = (not text_trial and not is_reply and source_mode in (None, 'suggestion')
+                and (limits.prepared_gifts_only or not use_freeform) and is_current_suggestion(category, text))
+    if prepared:
+        use_freeform = False
     if is_reply:
         if not owner:
             raise APIError('authentication_required', 'ابتدا شماره‌ای را که پیامک را دریافت کرده تأیید کن.', 401)
@@ -322,9 +335,8 @@ def prepare_preview(request, data, *, text_trial=False, exact_wording=False, pre
         use_freeform = False
     if source_mode == 'freeform' and not use_freeform:
         raise APIError('freeform_unavailable', 'بازنویسی متن دلخواه فعلاً فعال نیست؛ از پیشنهاد آماده استفاده کن.', 409)
-    if source_mode == 'suggestion' and not use_freeform:
-        if not is_current_suggestion(category, text):
-            raise APIError('freeform_unavailable', 'متن عوض شده است؛ برای بازنویسی دلخواه باید این قابلیت فعال باشد.', 409)
+    if source_mode == 'suggestion' and not use_freeform and not prepared:
+        raise APIError('freeform_unavailable', 'متن عوض شده است؛ برای بازنویسی دلخواه باید این قابلیت فعال باشد.', 409)
     if not use_freeform and category == 'custom' and not choosing_alternative:
         raise APIError('freeform_unavailable', 'بازنویسی متن دلخواه فعلاً فعال نیست؛ از پیشنهاد آماده استفاده کن.', 409)
     if settings.PILOT_POSITIVE_ONLY and not choosing_alternative and (use_freeform or category not in {"appreciation", "encouragement", "congratulations"}):
@@ -380,12 +392,11 @@ def prepare_preview(request, data, *, text_trial=False, exact_wording=False, pre
             category = 'custom'
         else:
             rewritten, mode = rewrite(category, text, message_tone=tone, provider_mode='template')
-        from .limits import policy
-        expires_at = timezone.now() + timedelta(seconds=policy().preview_validity_seconds)
-        is_free = bool(owner and (owner.account.unlimited_free_sends or owner.account.free_sends_remaining > 0))
+        expires_at = timezone.now() + timedelta(seconds=limits.preview_validity_seconds)
+        is_free = bool(owner and can_use_gift(owner.account, prepared, limits))
         with transaction.atomic():
             item = Preview.objects.create(owner=owner, session_key=session_key(request), category=category,
-                from_text_trial=text_trial,
+                from_text_trial=text_trial, is_prepared_message=prepared,
                 message_tone=tone, payment_method='credit', wallet_policy_version='', original_text=text,
                 text='' if use_freeform else rewritten, generated_body=rewritten if use_freeform else '',
                 recipient_hash=recipient_hash, reply_to=parent, is_shared_destination=has_share,
@@ -427,10 +438,16 @@ def prepare_preview(request, data, *, text_trial=False, exact_wording=False, pre
 
 
 def preview_data(item):
+    from .limits import policy
+
     is_reply = item.reply_to_id is not None
+    credit_requirement = None
+    if not item.is_free and policy().prepared_gifts_only:
+        credit_requirement = 'prepared_gift_unavailable' if item.is_prepared_message else 'personal_message'
     return {"preview_id": str(item.id), "payment_method": item.payment_method, "wallet_terms_version": item.wallet_policy_version,
         "rewritten_text": item.generated_body if item.moderation_mode in {'gapgpt', 'ollama'} else item.text,
-        "price_toman": item.price_toman, "is_free": item.is_free, "is_reply": is_reply, "message_tone": item.message_tone,
+        "price_toman": item.price_toman, "is_free": item.is_free, "credit_requirement": credit_requirement,
+        "is_reply": is_reply, "message_tone": item.message_tone,
         "expires_at": item.expires_at.isoformat(), "moderation_mode": item.moderation_mode, "terms_version": item.terms_version,
         "full_sms": sender_sms(item.full_sms, hide_recipient_links=is_reply or item.is_shared_destination),
         "sms_segments": sms_segments(item.full_sms)}

@@ -218,7 +218,7 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
       </section>}
     </div>
     {!packageId && <aside className={styles.stack}>
-      {data?.authenticated && <section className={styles.balance}><h2>موجودی پیام‌های تو</h2><div className={styles.balances}><p>ارسال رایگان<strong>{data.unlimited_free_sends ? "نامحدود" : fa.format(data.free_sends_remaining??0)}</strong></p><p>اعتبار بسته<strong>{fa.format(data.purchased_sends_remaining??0)}</strong></p></div></section>}
+      {data?.authenticated && <section className={styles.balance}><h2>موجودی پیام‌های تو</h2><div className={styles.balances}><p>{data.prepared_gifts_only ? 'هدیهٔ پیام آماده' : 'ارسال رایگان'}<strong>{data.unlimited_free_sends ? "نامحدود" : fa.format(data.prepared_gifts_remaining ?? data.free_sends_remaining ?? 0)}</strong></p><p>اعتبار بسته<strong>{fa.format(data.purchased_sends_remaining??0)}</strong></p></div></section>}
       {purchases.length>0 && <details className={styles.history} data-private-snapshot><summary>خریدهای اخیر من</summary>{purchases.slice(0,12).map(item=>{
         const label = <>{item.name} · {fa.format(item.message_count)} پیام<span>{statuses[item.status]||'در حال بررسی'} · {toman(item.amount_toman)}</span></>;
         return item.payment_method==='card' ? <button type="button" disabled={busy} key={item.id} onClick={()=>setPurchase(item)}>{label}</button>

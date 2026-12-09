@@ -276,6 +276,10 @@ input[aria-invalid="true"],textarea[aria-invalid="true"] { border-color: var(--e
 .free-sends-balance svg { flex-shrink: 0; }
 .review-placeholder { display: flex; align-items: center; gap: 10px; padding: 20px 16px; margin-top: 14px; border-radius: 20px; color: var(--muted); background: var(--pale); }
 .review-placeholder p { margin: 0; font-size: 13px; }
+.gift-lock { display: flex; align-items: flex-start; gap: 12px; margin-block: 14px; padding: 16px; border-radius: 20px; background: var(--warm); color: var(--warm-ink); }
+.gift-lock > svg { flex: 0 0 auto; }
+.gift-lock p { margin: 0; line-height: 1.8; }
+.gift-lock .gift-lock-offer { margin-top: 8px; white-space: pre-line; }
 .review-form .checkbox-label { margin-block: 10px; align-items: flex-start; }
 .review-form .checkbox-label input { flex-shrink: 0; }
 .home-flow .review-form { display: flex; flex-direction: column; min-height: 100%; }

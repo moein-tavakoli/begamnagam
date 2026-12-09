@@ -289,8 +289,15 @@ def create_order(user, session_key, data, idempotency_key, *, allow_purchase_res
         if preview.price_toman != 0:
             raise APIError('preview_expired', 'روش خرید به بسته تغییر کرده؛ پیش‌نمایش تازه بساز.', 409)
         from .demo_limits import quota_start, recipient_in_cooldown
+        from .gift_policy import can_use_gift
         from .limits import policy, fa_number
         limits = policy()
+        if limits.prepared_gifts_only:
+            from .packages import balance_field
+            if not preview.is_prepared_message and not getattr(user.account, balance_field()):
+                raise APIError('personal_message_requires_package', 'هدیه فقط برای پیام آماده است؛ برای ارسال پیام شخصی بستهٔ پیام بخر.', 409)
+            if preview.is_free and not can_use_gift(user.account, preview.is_prepared_message, limits):
+                raise APIError('free_quota_changed', 'هدیهٔ این گروه در دسترس نیست؛ پیش‌نمایش تازه بگیر.', 409)
         sender_maximum, sender_hours = limits.sender_limit, limits.sender_window_hours
         if user.account.sender_daily_limit is not None:
             sender_maximum, sender_hours = user.account.sender_daily_limit, 24
@@ -325,7 +332,7 @@ def create_order(user, session_key, data, idempotency_key, *, allow_purchase_res
                 raise recipient_unavailable()
         if state.blocked or busy or recipient_in_cooldown(state, now, sender=user):
             raise recipient_unavailable()
-        if user.account.unlimited_free_sends and not preview.is_free:
+        if user.account.unlimited_free_sends and not preview.is_free and (not limits.prepared_gifts_only or preview.is_prepared_message):
             raise APIError('free_quota_changed', 'مجوز ارسال رایگان تغییر کرده؛ پیش‌نمایش تازه بساز تا اعتبار بسته مصرف نشود.', 409)
         sponsored = preview.is_free and user.account.unlimited_free_sends
         if preview.is_free and not sponsored:

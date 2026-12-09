@@ -51,7 +51,9 @@ export function Profile() {
             </div>
             <dl className="profile-stats" data-private-snapshot>
               <div><dt>اعتبار بسته‌ها</dt><dd>{number.format(data.purchased_sends_remaining ?? 0)} <small>پیام{data.demo_mode ? " آزمایشی" : ""}</small></dd></div>
-              <div><dt>ارسال باقی‌مانده</dt><dd>{data.unlimited_free_sends ? "رایگان نامحدود" : <>{number.format(data.free_sends_remaining ?? 0)} <small>از {number.format(data.free_sends_total ?? 3)}</small></>}</dd></div>
+              <div><dt>{data.prepared_gifts_only ? 'هدیهٔ پیام آماده' : 'ارسال باقی‌مانده'}</dt><dd>{data.unlimited_free_sends ? 'رایگان نامحدود'
+                : data.prepared_gifts_only ? number.format(data.prepared_gifts_remaining ?? 0)
+                : <>{number.format(data.free_sends_remaining ?? 0)} <small>از {number.format(data.free_sends_total ?? 3)}</small></>}</dd></div>
               <div><dt>جایزهٔ دعوت‌ها</dt><dd>{number.format(data.free_sends_earned_total ?? 0)} <small>ارسال</small></dd></div>
             </dl>
             <p className="small muted">{anonymityNotice}</p>

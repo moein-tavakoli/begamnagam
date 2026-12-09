@@ -29,6 +29,8 @@ export type Bootstrap = {
   phone?: string;
   phone_masked?: string;
   unlimited_free_sends?: boolean;
+  prepared_gifts_only?: boolean;
+  prepared_gifts_remaining?: number;
   free_sends_remaining?: number;
   free_sends_total?: number;
   free_sends_earned_total?: number;
@@ -50,6 +52,7 @@ export type Preview = {
   payment_method?: 'credit' | 'wallet' | 'gateway';
   wallet_terms_version?: string;
   is_free?: boolean;
+  credit_requirement?: 'personal_message' | 'prepared_gift_unavailable' | null;
   preview_id: string;
   terms_version?: string;
   rewritten_text: string;

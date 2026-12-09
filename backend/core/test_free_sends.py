@@ -60,6 +60,59 @@ class FreeSendsTests(TestCase):
         self.assertEqual(bootstrap["free_sends_remaining"], 2)
         self.assertEqual(bootstrap["free_sends_total"], 3)
 
+    def test_prepared_gift_policy_uses_one_shared_gift_and_locks_personal_text(self):
+        from .limits import defaults
+        from .models import MessageExample
+
+        setting = defaults()
+        setting.prepared_gifts_only = True
+        setting.save()
+        first, second = list(MessageExample.objects.filter(active=True, group__active=True)
+                             .exclude(topic='').exclude(topic='body')[:2])
+        personal = self.preview(category=first.topic, text='سلام، بابت کمک امروز ازت ممنونم.')
+        self.assertFalse(personal['is_free'])
+        self.assertEqual(personal['credit_requirement'], 'personal_message')
+        self.assertEqual(self.order(preview=personal).json()['error']['code'], 'personal_message_requires_package')
+        self.assertEqual(self.remaining(), 3)
+
+        first_preview = self.preview(category=first.topic, text=first.text)
+        pending = self.preview(category=second.topic, text=second.text)
+        self.assertTrue(first_preview['is_free'])
+        self.assertTrue(pending['is_free'])
+        sent = self.order(preview=first_preview, recipient='09901234560').json()
+        self.assertTrue(sent['is_free'])
+        changed = self.order(preview=pending, recipient='09901234561')
+        self.assertEqual(changed.json()['error']['code'], 'free_quota_changed')
+        after = self.preview(category=second.topic, text=second.text)
+        self.assertFalse(after['is_free'])
+        self.assertEqual(after['credit_requirement'], 'prepared_gift_unavailable')
+        self.assertEqual(self.remaining(), 2)
+        self.assertEqual(self.client.get('/api/v1/bootstrap').json()['prepared_gifts_remaining'], 0)
+
+        Account.objects.filter(user=self.user).update(demo_sends_remaining=1)
+        purchased = self.order(preview=personal, recipient='09901234562').json()
+        self.assertTrue(purchased['uses_purchased_credit'])
+        self.assertEqual(Account.objects.get(user=self.user).demo_sends_remaining, 0)
+        self.assertEqual(self.remaining(), 2)
+
+        Order.objects.filter(pk=sent['id']).update(created_at=timezone.now() - timedelta(minutes=16))
+        expire_unpaid_orders()
+        self.assertTrue(self.preview(category=second.topic, text=second.text)['is_free'])
+        self.assertEqual(self.remaining(), 3)
+
+    def test_old_personal_gift_preview_is_rejected_if_policy_changes(self):
+        from .limits import defaults
+
+        old = self.preview()
+        self.assertTrue(old['is_free'])
+        setting = defaults()
+        setting.prepared_gifts_only = True
+        setting.save()
+        result = self.order(preview=old)
+        self.assertEqual(result.status_code, 409)
+        self.assertEqual(result.json()['error']['code'], 'personal_message_requires_package')
+        self.assertEqual(self.remaining(), 3)
+
     def test_idempotent_order_and_confirmation_use_one_credit_and_no_money(self):
         preview, key = self.preview(), str(uuid.uuid4())
         order = self.order(preview=preview, key=key).json()

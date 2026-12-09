@@ -233,6 +233,7 @@ class BotConversationEvent(models.Model):
 class Preview(models.Model):
     # An unbound personal-text trial has no recipient or recipient grant.
     from_text_trial = models.BooleanField(default=False, db_default=False, editable=False)
+    is_prepared_message = models.BooleanField(default=False, db_default=False, editable=False)
     reply_to = models.ForeignKey('Order', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
     # The flag keeps receipts masked after private-data retention removes the link reference.
     is_shared_destination = models.BooleanField(default=False, db_default=False, editable=False)
@@ -787,6 +788,10 @@ class SiteLimits(models.Model):
         help_text='پرداخت از موجودی؛ خاموش‌کردن، موجودی یا برگشت هزینهٔ قبلی را پاک نمی‌کند.')
     gateway_enabled = models.BooleanField('درگاه بانکی فعال باشد', default=False, db_default=False,
         help_text='خرید و شارژ جدید؛ به تنظیم معتبر درگاه و کیف پول فعال نیاز دارد. تراکنش قبلی همچنان تعیین تکلیف می‌شود.')
+    prepared_gifts_only = models.BooleanField('هدیه فقط برای پیام‌های آماده', default=False, db_default=False,
+        help_text='در این حالت ارسال متن شخصی به اعتبار بسته نیاز دارد.')
+    prepared_gift_limit = models.PositiveIntegerField('سقف هدیهٔ پیام‌های آماده برای هر حساب', default=1, db_default=1,
+        validators=[MaxValueValidator(1000000)], help_text='سقف مجموع قالب‌های آماده در حالت بالا؛ صفر یعنی بدون هدیه.')
     price_toman = models.PositiveIntegerField("مبلغ هر ارسال غیرهدیه (تومان)", default=2000,
         validators=[MinValueValidator(1), MaxValueValidator(2147483647)],
         help_text="عدد صحیح و مثبت به تومان؛ برای پیش‌نمایش‌های جدید. ارسال‌های هدیه رایگان‌اند و تغییر مبلغ، پرداخت پولی را فعال نمی‌کند.")

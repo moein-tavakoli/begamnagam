@@ -123,6 +123,7 @@ SCHEMAS = {
     'PreviewInput': {'oneOf': [ref('SuggestionInput'), ref('FreeformInput'), ref('AlternativeInput'), ref('ReplyPreviewInput')]},
     'Preview': obj({'preview_id': UUID, 'payment_method': string(), 'wallet_terms_version': string(),
                     'rewritten_text': string(), 'price_toman': integer(), 'is_free': BOOL, 'is_reply': BOOL, 'message_tone': TONE,
+                    'credit_requirement': string(nullable=True, enum=['personal_message', 'prepared_gift_unavailable', None]),
                     'expires_at': DATE, 'moderation_mode': string(), 'terms_version': string(),
                     'full_sms': string(description='For anonymous replies and personal receive links, recipient-only links are shown as labels.'),
                     'sms_segments': integer(description='Estimated number of SMS parts for the delivered snapshot.')},

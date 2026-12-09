@@ -54,6 +54,12 @@ const categoryIcons: Record<string, IconName> = {
   environment: "leaf",
 };
 const stepLabels = ["حرفت رو بنویس", "متن نهایی و ارسال"];
+const giftLockCopy = [
+  'نمیتونی به کراشت پیام بدی؟',
+  'بهش پیام بده دوست دارم',
+  'اگر جوابتو داده',
+  'تا قدم پیشبزار اینطوری غرورت هم حفظ میشه',
+];
 
 type InitialReview =
   | { source: "purchase"; preview: Preview }
@@ -115,7 +121,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
   const finished = !!order && !awaitingPayment && !sendAnimating;
   const isFree = order?.is_free ?? preview?.is_free ?? false;
   const needsPackage = !!preview && !isFree && !order && (data?.purchased_sends_remaining ?? 0) === 0;
-  const offerBeforeConsent = needsPackage && (data?.conversion_experiment?.inline_checkout ?? true);
+  const offerBeforeConsent = needsPackage && (!!preview?.credit_requirement || (data?.conversion_experiment?.inline_checkout ?? true));
   const unsuccessful =
     !!order && sendFeedback(order.status) === "rejected";
   const idempotencyKey = useRef("");
@@ -177,13 +183,13 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
     setAlternatives(messageAlternatives(error instanceof ApiError ? error.details : undefined));
     setSelectedAlternative(null);
     if (initialPreview) {
-      if (error instanceof ApiError && ['authentication_required', 'credit_required', 'free_quota_changed'].includes(error.code)) void reload();
+      if (error instanceof ApiError && ['authentication_required', 'credit_required', 'free_quota_changed', 'personal_message_requires_package'].includes(error.code)) void reload();
       return;
     }
     if (error instanceof ApiError && error.code === 'tone_unavailable') {
       setDraftStep(0); setPreview(null); setConsent(false); idempotencyKey.current = ''; void reload();
     }
-    if (error instanceof ApiError && error.code === "free_quota_changed") {
+    if (error instanceof ApiError && ['free_quota_changed', 'personal_message_requires_package'].includes(error.code)) {
       setPreview(null);
       setConsent(false);
       idempotencyKey.current = "";
@@ -262,6 +268,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
       return;
     }
     const alternative = alternatives.find(item => item.token === selectedAlternative);
+    const prepared = data.prepared_gifts_only && category !== 'custom' && !!draftTopicHint(category, text, data.categories);
     if (!alternative && text.trim().length < 3) {
       record('form_error', 'draft_short');
       setFields({ text: shortDraftMessage });
@@ -270,7 +277,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
     }
     previewInFlight.current = true;
     setBusy(true);
-    setPreparingText(freeformRewrite && !alternative);
+    setPreparingText(freeformRewrite && !alternative && !prepared);
     record('preview_requested');
     try {
       const destination = sharedRecipient ? { share_token: sharedRecipient.token } : { recipient_phone: normalizePhone(recipient) };
@@ -280,7 +287,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
           ? { reply_token: replyToken, text: text.trim(), source_mode: 'freeform', message_tone: messageTone }
           : alternative ? alternativeRequest(alternative, destination)
           : { category, text: text.trim(), ...destination,
-              source_mode: freeformRewrite ? 'freeform' : 'suggestion', message_tone: messageTone },
+              source_mode: freeformRewrite && !prepared ? 'freeform' : 'suggestion', message_tone: messageTone },
       });
       record('preview_ready');
       setPreview(result);
@@ -568,6 +575,15 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
                   مصرف: <b>{isFree ? "ارسال رایگان" : "یک اعتبار از بسته"}</b> · {preview.sms_segments ? new Intl.NumberFormat("fa-IR").format(preview.sms_segments) : "—"} بخش پیامک
                 </span>
               </div>
+              {needsPackage && preview.credit_requirement && <div className="gift-lock" role="note">
+                <Icon name="lock" size={21} />
+                <div>
+                  <p><strong>{preview.credit_requirement === 'personal_message'
+                    ? 'هدیه فقط برای پیام آماده است. برای ارسال پیام شخصی، بستهٔ پیام بخر.'
+                    : 'هدیهٔ این گروه در دسترس نیست. برای ادامه، از اعتبار بسته استفاده کن.'}</strong></p>
+                  <p className="gift-lock-offer">{giftLockCopy.join('\n')}</p>
+                </div>
+              </div>}
               {(preview.sms_segments ?? 0) > 3 && <p className="small muted" role="note">این متن بیش از ۳ بخش پیامک می‌شود. می‌تونی همین متن رو تأیید کنی یا قبل از ارسال کوتاهش کنی.</p>}
               {!offerBeforeConsent && <label className="checkbox-label" htmlFor="respect-consent">
                 <input id="respect-consent" type="checkbox" checked={consent}
@@ -584,7 +600,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
                 </span>
               </label>}
               {fields.consent && <p className="field-error" id="consent-error">{fields.consent}</p>}
-              {needsPackage && <CreditPackages inline previewId={preview.preview_id} preservePreview={!!trialRecipient} />}
+              {needsPackage && <CreditPackages inline previewId={preview.preview_id} preservePreview={!!trialRecipient || !!preview.credit_requirement} />}
               {awaitingPayment && (
                 <p className="small muted" role="status">سفارش ثبت شده؛ تلاش دوباره همین سفارش رو ادامه می‌ده.</p>
               )}

@@ -59,6 +59,27 @@ class FreeformTests(TestCase):
         self.assertEqual(Account.objects.get(user=self.user).free_sends_remaining, 3)
         validate_preview(preview, recipient_hash=digest('09901234567'))
 
+    def test_restricted_gift_uses_catalog_template_even_with_freeform_enabled(self):
+        from .limits import defaults
+        from .models import MessageExample
+
+        limits = defaults()
+        limits.prepared_gifts_only = True
+        limits.save()
+        example = MessageExample.objects.filter(topic='appreciation', active=True, group__active=True).first()
+        data = {'category': example.topic, 'text': example.text, 'recipient_phone': '09901234567',
+                'source_mode': 'suggestion'}
+        with patch('core.gapgpt.rewrite_message', return_value=BODY) as model:
+            prepared = self.post('/messages/preview', data).json()
+            self.assertTrue(prepared['is_free'])
+            self.assertEqual(prepared['moderation_mode'], 'template')
+            model.assert_not_called()
+            edited = self.post('/messages/preview', {**data, 'text': 'سلام، بابت کمک امروز ازت ممنونم.'}).json()
+        model.assert_called_once()
+        self.assertFalse(edited['is_free'])
+        self.assertEqual(edited['credit_requirement'], 'personal_message')
+        self.assertEqual(edited['moderation_mode'], 'gapgpt')
+
     def test_preview_uses_the_same_layout_before_and_after_model_review(self):
         path = '/api/v1/manage/sms-template'
         editor = Client()

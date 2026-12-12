@@ -21,6 +21,52 @@
   background: var(--action-orange-hover);
 }
 
+.signature {
+  display: flex;
+  justify-content: center;
+  margin-block-end: 8px;
+}
+
+.wordmark {
+  display: block;
+  width: clamp(52px, 10dvh, 99px);
+  height: auto;
+  overflow: visible;
+}
+
+@media (min-width: 700px) {
+  .signature { justify-content: start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(.home-flow[data-view="welcome"]) .penStroke {
+    stroke-dasharray: 1;
+    animation: ink-wordmark var(--pen-duration) cubic-bezier(.45, .05, .43, .95)
+      calc(var(--pen-start) + var(--word-start, 100ms)) both;
+  }
+
+  .wordmark [data-pen-word="nagam"] { --word-start: 1120ms; }
+  .wordmark [data-pen-stroke="initial"] { --pen-start: 0ms; --pen-duration: 155ms; }
+  .wordmark [data-pen-stroke="gaf"] { --pen-start: 155ms; --pen-duration: 350ms; }
+  .wordmark [data-pen-stroke="meem"] { --pen-start: 505ms; --pen-duration: 305ms; }
+  .wordmark [data-pen-stroke="bar"] { --pen-start: 825ms; --pen-duration: 100ms; }
+  .wordmark [data-pen-stroke="dot"] { --pen-start: 940ms; --pen-duration: 80ms; }
+
+  :global(.home-flow[data-view="welcome"]) .yaldaScene .wordmark {
+    animation: settle-yalda-ink 550ms ease-out 2140ms backwards;
+  }
+}
+
+@keyframes ink-wordmark {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+:global(html[data-seasonal-theme="mourning"] .home-flow[data-view="welcome"]) .penStroke {
+  animation: none;
+  stroke-dasharray: none;
+}
+
 .mourningArt {
   display: grid;
   place-items: center;
@@ -42,19 +88,93 @@
   height: 52%;
 }
 
+@keyframes settle-yalda-ink {
+  from { opacity: .7; }
+  to { opacity: .52; }
+}
+
 .yaldaGreeting {
-  margin-block: 0 4px;
+  margin: 0 0 4px;
   color: #ffd28b;
   font-size: clamp(13px, 2vw, 16px);
   font-weight: 700;
 }
 
-.yaldaArt {
-  display: block;
+.yaldaScene {
+  position: relative;
+  isolation: isolate;
   width: min(100%, 400px, 44dvh);
-  height: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+.yaldaScene .wordmark {
+  position: absolute;
+  inset-block-start: -13%;
+  inset-inline-start: 2%;
+  width: 73%;
+  opacity: .52;
+  color: #ffc7d4;
+  filter: blur(.55px) drop-shadow(0 0 8px #ff7898) drop-shadow(0 0 18px #ff557aab);
+  pointer-events: none;
+}
+
+.yaldaArt {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 4%;
+  z-index: 1;
+  display: block;
+  width: 87%;
+  height: 86%;
   object-fit: contain;
   filter: drop-shadow(0 16px 32px #29051065);
+}
+
+.yaldaPause { z-index: 2; }
+.yaldaScene:not([data-motion-ready]) .yaldaPause { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .yaldaScene[data-motion-ready] .yaldaArt {
+    transform-origin: 50% 87%;
+    animation: yalda-land 1s linear backwards, yalda-rock 6s ease-in-out 1s infinite;
+  }
+
+  .yaldaScene[data-motion-visible="false"] .yaldaArt,
+  .yaldaScene[data-motion-paused="true"] .yaldaArt {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes yalda-land {
+  0% {
+    opacity: 0;
+    transform: translateY(-30px) rotate(-5deg) scale(.93);
+    animation-timing-function: cubic-bezier(.45, .05, .72, .5);
+  }
+  29% {
+    opacity: 1;
+    transform: translateY(3px) rotate(2deg) scale(1.035, .96);
+    animation-timing-function: cubic-bezier(.18, .55, .42, 1);
+  }
+  49% {
+    transform: translateY(-13px) rotate(-1.6deg) scale(.99, 1.02);
+    animation-timing-function: ease-in;
+  }
+  68% {
+    transform: translateY(1px) rotate(.9deg) scale(1.015, .99);
+    animation-timing-function: ease-out;
+  }
+  84% { transform: translateY(-3px) rotate(-.5deg); }
+  100% { transform: none; }
+}
+
+@keyframes yalda-rock {
+  0%, 52%, 100% { transform: none; }
+  63% { transform: translate(-2px, -4px) rotate(-2.2deg); }
+  74% { transform: translate(2px, -1px) rotate(1.65deg); }
+  84% { transform: translate(-1px, -2px) rotate(-.7deg); }
+  93% { transform: rotate(.25deg); }
 }
 
 :global(html[data-seasonal-theme="yalda"]) .sendButton {
@@ -131,10 +251,16 @@
     max-height: 100%;
   }
 
-  .yaldaArt {
-    width: 100%;
+  .yaldaScene {
+    width: min(100%, 300px);
     height: 100%;
-    max-width: 300px;
+    aspect-ratio: auto;
+  }
+
+  .yaldaScene .wordmark {
+    inset-block-start: -7%;
+    width: min(72%, 25dvh);
+    max-height: 107%;
   }
 
   .paths {

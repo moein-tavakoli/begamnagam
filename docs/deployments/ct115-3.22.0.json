@@ -1,0 +1,145 @@
+{
+  "version": "3.22.0",
+  "source_commit": "036f74bb5323cc787f33c52873fff61b7e32899c",
+  "deployed": true,
+  "verified_at_utc": "2026-12-12T11:03:30.786558+00:00",
+  "backend_image": "sha256:319a72d2a23dba940be90a310815911eaf8283dbe575c858c0875ab60a18f608",
+  "frontend_image": "sha256:bea6fce75e2a607c7ee12c18d70f7231736c26f6a23821945d5dbf8152306c44",
+  "asset_bridge_image": "sha256:604eacd1facc629631cf0f0f6c84afb73f7c89d17bfe3cd106961e055db2156f",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.22.0",
+      "assets_verified": 36,
+      "recipient_routes": "PASS"
+    },
+    "frontend2": {
+      "version": "3.22.0",
+      "assets_verified": 36,
+      "recipient_routes": "PASS"
+    },
+    "frontend3": {
+      "version": "3.22.0",
+      "assets_verified": 36,
+      "recipient_routes": "PASS"
+    },
+    "frontend4": {
+      "version": "3.22.0",
+      "assets_verified": 36,
+      "recipient_routes": "PASS"
+    },
+    "frontend5": {
+      "version": "3.22.0",
+      "assets_verified": 36,
+      "recipient_routes": "PASS"
+    },
+    "frontend6": {
+      "version": "3.22.0",
+      "assets_verified": 36,
+      "recipient_routes": "PASS"
+    }
+  },
+  "postgresql_tests": 958,
+  "candidate_scoped_tests": 41,
+  "frontend_tests": 156,
+  "migrations_applied": [
+    "core.0067_seasonal_theme_settings"
+  ],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "scheduled_backup_status": "success",
+  "backup_finished_utc": "2026-12-12T11:00:14+00:00",
+  "admin_sms_settings_preserved": true,
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "direct_url": "http://192.168.1.123/manage/monitoring/tv",
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "frame_ancestors": [
+      "http://tv.ir",
+      "http://192.168.1.117:8080"
+    ],
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "seasonal_theme": {
+    "active": "default",
+    "settings_authentication_required": true,
+    "artwork_sha256": "261f08c11c80d3e3bbee7fe3242467f2c46c0756641691b1c3f7bc0e6b2f26a6"
+  },
+  "https": {
+    "version": "3.22.0",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": true,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "existing_postgres_mount_preserved": true,
+    "imported_local_database": false
+  },
+  "admin_support_sms_enabled": true,
+  "dev_validation": {
+    "source_branch": "dev",
+    "source_commit": "036f74bb5323cc787f33c52873fff61b7e32899c",
+    "check_location": "local and isolated candidate",
+    "checks": {
+      "backend": "success",
+      "frontend": "success",
+      "compose": "success"
+    },
+    "postgresql_tests": 958,
+    "frontend_tests": 156,
+    "compose": [
+      "local config syntax",
+      "candidate rendered config and runtime"
+    ],
+    "prod_promotion": false,
+    "remote_git_write": false
+  },
+  "public_https_verification": {
+    "version": "3.22.0",
+    "status": "PASS",
+    "tls_verified": true,
+    "version_checks": 6,
+    "admin_settings_http": 200,
+    "unauthenticated_settings_api_http": 401,
+    "active_theme": "default",
+    "pomegranate_artwork": "PASS",
+    "theme_bundles": "PASS",
+    "otp_is_real": true,
+    "verified_at_utc": "2026-12-12T11:03:47.041530+00:00"
+  }
+}

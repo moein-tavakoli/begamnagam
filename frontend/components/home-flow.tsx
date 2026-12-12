@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { LetterFlight } from "./letter-flight";
 import { HomeTrustMarks } from "./home-trust-marks";
+import { HomeWordmark } from "./home-wordmark";
+import { YaldaScene } from "./yalda-scene";
 import { ThemeToggle } from "./theme-toggle";
 import { useTheme } from "./theme-provider";
 import { changeHomeView, useComposeView } from "@/lib/use-compose-view";
@@ -102,7 +104,9 @@ export function HomeFlow() {
           <span className="home-theme-control" data-home-enter="theme"><ThemeToggle /></span>
         </div>
         <div className="hero-copy">
-          {isYalda && <p className={styles.yaldaGreeting}>شب یلدا مبارک</p>}
+          {isYalda
+            ? <p className={styles.yaldaGreeting}>شب یلدا مبارک</p>
+            : <div className={styles.signature}><HomeWordmark /></div>}
           <h1 id="welcome-title" tabIndex={-1}>
             <span className="hero-text-line" data-home-enter="title-first">یه حرف خوب،</span>
             <span className="hero-text-line" data-home-enter="title-last">یه <span className="highlight-text">حال خوب‌تر.</span></span>
@@ -131,9 +135,7 @@ export function HomeFlow() {
         <div className="hero-art">
           {seasonalTheme === "mourning" ? <div className={styles.mourningArt} aria-hidden="true">
             <span className="brand-mark"><Icon name="chat" size={48} /></span>
-          </div> : isYalda
-            ? <img className={styles.yaldaArt} src="/images/yalda-pomegranate.webp" width={720} height={720} alt="" />
-            : <LetterFlight active={!composing} />}
+          </div> : isYalda ? <YaldaScene active={!composing} /> : <LetterFlight active={!composing} />}
           <HomeTrustMarks active={!composing} />
         </div>
         <HomeLogout />

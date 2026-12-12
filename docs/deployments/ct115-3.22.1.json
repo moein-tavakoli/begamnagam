@@ -1,0 +1,179 @@
+{
+  "version": "3.22.1",
+  "source_commit": "036f74bb5323cc787f33c52873fff61b7e32899c",
+  "source_archive_sha256": "dd28a4a5d8180f2f6359851466ef03947ad463f8484d75f13de7c1564a704357",
+  "deployed": true,
+  "verified_at_utc": "2026-12-12T11:24:29.993322+00:00",
+  "backend_image": "sha256:d8b253e93d6328ae6cd1b701e17f05c8a2928bdb41cb99498f73a30ca479aff7",
+  "frontend_image": "sha256:0edf563bcb71578aec0efcec3d6638df0a41cd582ad507d19cc356711c73132c",
+  "asset_bridge_image": "sha256:41f1058a29b9f8e41a4c923189c2cd2064f58ba0072638fb1811f9e96e05ee1b",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.22.1",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend2": {
+      "version": "3.22.1",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend3": {
+      "version": "3.22.1",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend4": {
+      "version": "3.22.1",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend5": {
+      "version": "3.22.1",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend6": {
+      "version": "3.22.1",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    }
+  },
+  "base_postgresql_tests": 958,
+  "candidate_scoped_tests": 41,
+  "frontend_tests": 157,
+  "migrations_applied": [],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "scheduled_backup_status": "success",
+  "backup_finished_utc": "2026-12-12T11:21:31+00:00",
+  "admin_sms_settings_preserved": true,
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "direct_url": "http://192.168.1.123/manage/monitoring/tv",
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "frame_ancestors": [
+      "http://tv.ir",
+      "http://192.168.1.117:8080"
+    ],
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "seasonal_theme": {
+    "active": "yalda",
+    "public_home": "PASS",
+    "settings_authentication_required": true,
+    "artwork_sha256": "261f08c11c80d3e3bbee7fe3242467f2c46c0756641691b1c3f7bc0e6b2f26a6"
+  },
+  "https": {
+    "version": "3.22.1",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": true,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "existing_postgres_mount_preserved": true,
+    "imported_local_database": false
+  },
+  "admin_support_sms_enabled": true,
+  "dev_validation": {
+    "source_branch": "dev",
+    "source_commit": "036f74bb5323cc787f33c52873fff61b7e32899c",
+    "check_location": "local and isolated candidate",
+    "checks": {
+      "backend": "success",
+      "frontend": "success",
+      "compose": "success"
+    },
+    "frontend_tests": 157,
+    "compose": [
+      "local config syntax",
+      "candidate rendered config and runtime"
+    ],
+    "prod_promotion": false,
+    "remote_git_write": false,
+    "base_postgresql_tests": 958,
+    "source_archive_sha256": "dd28a4a5d8180f2f6359851466ef03947ad463f8484d75f13de7c1564a704357",
+    "patch_files": {
+      "CHANGELOG.fa.md": "9b4107e74ae27f0ccaa3a0f2f1c4dfdf53b1dda1d2e84961e93cd0d3bf74cbdd",
+      "CHANGELOG.md": "5cf586a4334cfe5ff8839d189d06a18942f534b86d3d41c95858720e9bc67bb2",
+      "backend/core/release_notes.fa.json": "d4401445a89994b23061e645875846d6bfb36811c9929bda10da332f1f7727ce",
+      "compose.internal.yaml": "2cca5f07242c9e724e2c480b9cf2765bf7abb607877d01c7af5bf6962e921c3e",
+      "docs/theme.fa.md": "9f3157630b57429101478adb0593244718f1428d076ad8959a19567ddb2c792c",
+      "frontend/app/layout.tsx": "0f1b27dbde0b31a1b4b7f4ab5a7313590f46011a24cdc1b9a07171a00a07f83c",
+      "frontend/lib/seasonal-theme.server.ts": "f49abc14fbc39a84ef99c1bc9ca7c03eca6affcaee4e141dac30f43f48ec8263",
+      "frontend/package-lock.json": "f2bf0301424a3737706aceed789606ecdd460c6d662e7c50cab54c98bd439de3",
+      "frontend/package.json": "18dcf73627b153b74ea040d7c40d9ce2184465e5f479185ce3d6be3c711b0b4a",
+      "frontend/tests/seasonal-theme.test.ts": "336eae409b878d6a93d867ca71d049d52461a024cfc662d1457e59ffff1a65a6"
+    }
+  },
+  "public_https_verification": {
+    "version": "3.22.1",
+    "status": "PASS",
+    "tls_verified": true,
+    "version_checks": 6,
+    "admin_settings_http": 200,
+    "unauthenticated_settings_api_http": 401,
+    "active_theme": "yalda",
+    "homepage_yalda": "PASS",
+    "pomegranate_artwork": "PASS",
+    "theme_bundles": "PASS",
+    "otp_is_real": true,
+    "verified_at_utc": "2026-12-12T11:24:51.894918+00:00"
+  },
+  "public_browser_verification": [
+    {
+      "width": 1440,
+      "red_hero": "PASS",
+      "greeting": "PASS",
+      "artwork": "PASS"
+    },
+    {
+      "width": 375,
+      "red_hero": "PASS",
+      "greeting": "PASS",
+      "artwork": "PASS"
+    }
+  ]
+}

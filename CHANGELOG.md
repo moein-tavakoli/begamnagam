@@ -9,6 +9,13 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.23.1 — 2026-12-12 — Pomegranate motion for Yalda
+
+- Give the Yalda pomegranates a short bouncing entrance and a gentle repeating
+  sway. Provide a pause control and a static image with reduced motion.
+- Verified the entrance, loop, pause, and reduced motion at desktop and 375px
+  widths, plus 157 frontend tests and TypeScript. Local version.
+
 ## 3.23.0 — 2026-12-12 — Mourning theme and seasonal brand colors
 
 - Add a staff-selectable black and charcoal theme for mourning observances.
@@ -17,6 +24,46 @@ Historical release reports below contain deployment evidence and limitations.
 - Verified 958 backend tests on PostgreSQL and Redis, frontend tests,
   TypeScript, migration consistency, and theme changes from Site Settings in
   desktop and mobile browsers. Local version.
+
+## 3.22.4 — 2026-12-12 — Yalda artwork and navigation colors
+
+- Place the softly glowing Nastaliq wordmark higher and to the right behind
+  slightly smaller pomegranates. Use a matching red palette for both public
+  navigation bars and their selected states.
+- Verified the artwork, navigation contrast and reduced motion in the browser,
+  plus 157 frontend tests and TypeScript. Local version.
+
+## 3.22.3 — 2026-12-12 — Nastaliq wordmark on the home screen
+
+- Write the «بگم نگم» wordmark from right to left, revealing the letters,
+  bars and dots in pen order. Show the complete wordmark with reduced motion.
+  Keep the welcome screen usable on short landscape displays.
+- Verified the stroke timing, both themes, and desktop and mobile layouts
+  in the browser, plus frontend tests and TypeScript. Local version.
+
+## 3.22.2 — 2026-12-12 — Refine the Yalda backdrop
+
+- Give the public site a soft pomegranate-red background in light mode and a
+  richer burgundy background in dark mode. Match the footer to each palette.
+- Verified 157 frontend tests, TypeScript, and light and dark rendering at
+  desktop and 375px widths.
+- Deployed to CT115 on 2026-12-12 from the verified `dev` base with the local
+  patch after a fresh backup. Verified the backdrop and footer on the public
+  home and About pages in light and dark modes.
+  [Deployment evidence](docs/deployments/ct115-3.22.2.json)
+
+## 3.22.1 — 2026-12-12 — Restore seasonal themes behind the HTTPS proxy
+
+- Read the selected theme over the trusted internal connection so the public
+  home page renders the red palette and pomegranate when Yalda is active.
+  The CT frontend uses the backend's loopback address for this request.
+  The request allows for slower upstream responses as the service starts.
+- Verified 157 frontend tests, TypeScript, and home page rendering at desktop
+  and 375px widths against an upstream that requires HTTPS proxy metadata.
+- Deployed to CT115 on 2026-12-12 from the verified `dev` base with the local
+  patch after a fresh backup. Verified the saved Yalda theme on all six
+  frontends and on the public homepage at desktop and mobile widths.
+  [Deployment evidence](docs/deployments/ct115-3.22.1.json)
 
 ## 3.22.0 — 2026-12-12 — Seasonal site themes
 
@@ -27,7 +74,11 @@ Historical release reports below contain deployment evidence and limitations.
   [Theme settings and rollout](docs/theme.fa.md)
 - Verified 958 backend tests with PostgreSQL and Redis, 156 frontend tests,
   TypeScript, migration consistency, and the staff and visitor flows at
-  desktop and 375px mobile widths. Local version.
+  desktop and 375px mobile widths.
+- Deployed to CT115 on 2026-12-12 from the verified `dev` revision after a
+  fresh backup. Applied migration `0067` and verified all six frontends, the
+  staff settings route, and the artwork on the public HTTPS domain.
+  [Deployment evidence](docs/deployments/ct115-3.22.0.json)
 
 ## 3.21.0 — 2026-12-12 — Gift a message package
 

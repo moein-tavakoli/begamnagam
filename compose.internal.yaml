@@ -172,7 +172,8 @@ services:
   frontend:
     image: ${FRONTEND_IMAGE:?Set the built frontend image}
     environment:
-      INTERNAL_API_URL: http://backend:8000
+      # The backend and all frontends share the CT's host network.
+      INTERNAL_API_URL: http://127.0.0.1:8000
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=160
       HOSTNAME: 127.0.0.1

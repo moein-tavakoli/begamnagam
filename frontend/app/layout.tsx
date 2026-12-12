@@ -14,7 +14,7 @@ import { Header, Footer, MobileNav, SkipToContent } from "@/components/chrome";
 
 import { SupportWidget } from "@/components/support-widget";
 import { PWAFoundation } from "@/components/pwa-foundation";
-import { rootMetadata } from "@/lib/seo";
+import { getSeoConfig, rootMetadata } from "@/lib/seo";
 import { monitoringTvRenderHeader } from "@/lib/security";
 
 export const metadata: Metadata = rootMetadata();
@@ -34,7 +34,7 @@ export default async function RootLayout({
     return <html lang="fa" dir="rtl" data-theme="dark"><body>{children}</body></html>;
   }
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
-  const seasonalTheme = await readSeasonalTheme();
+  const seasonalTheme = await readSeasonalTheme(getSeoConfig().baseUrl.protocol === "https:");
   return (
     <html lang="fa" dir="rtl" data-theme="light" data-seasonal-theme={seasonalTheme} suppressHydrationWarning>
       <head>

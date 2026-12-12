@@ -1,0 +1,200 @@
+{
+  "version": "3.22.2",
+  "source_commit": "036f74bb5323cc787f33c52873fff61b7e32899c",
+  "source_archive_sha256": "0222ccbadca52009b708c3691645b7276729578d68af2704cbfe8d1049e01475",
+  "deployed": true,
+  "verified_at_utc": "2026-12-12T12:54:29.713668+00:00",
+  "backend_image": "sha256:690a0276564d5d1510890d2cc07a13fda966f48acee13f524af213f6ce29f39b",
+  "frontend_image": "sha256:3335af20554b16ded8c851bec6ea653aa63990273ce12b55d88bbfc8cb75f1a5",
+  "asset_bridge_image": "sha256:8fd841e7712e138d36453976ea0926c4f40a86a9cf0cfbdadbd41f40e499046f",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.22.2",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend2": {
+      "version": "3.22.2",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend3": {
+      "version": "3.22.2",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend4": {
+      "version": "3.22.2",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend5": {
+      "version": "3.22.2",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    },
+    "frontend6": {
+      "version": "3.22.2",
+      "assets_verified": 36,
+      "recipient_routes": "PASS",
+      "yalda_home": "PASS"
+    }
+  },
+  "base_postgresql_tests": 958,
+  "candidate_scoped_tests": 41,
+  "frontend_tests": 157,
+  "migrations_applied": [],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "scheduled_backup_status": "success",
+  "backup_finished_utc": "2026-12-12T12:51:34+00:00",
+  "admin_sms_settings_preserved": true,
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "direct_url": "http://192.168.1.123/manage/monitoring/tv",
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "frame_ancestors": [
+      "http://tv.ir",
+      "http://192.168.1.117:8080"
+    ],
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "seasonal_theme": {
+    "active": "yalda",
+    "public_home": "PASS",
+    "settings_authentication_required": true,
+    "artwork_sha256": "261f08c11c80d3e3bbee7fe3242467f2c46c0756641691b1c3f7bc0e6b2f26a6"
+  },
+  "https": {
+    "version": "3.22.2",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": true,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "existing_postgres_mount_preserved": true,
+    "imported_local_database": false
+  },
+  "admin_support_sms_enabled": true,
+  "dev_validation": {
+    "source_branch": "dev",
+    "source_commit": "036f74bb5323cc787f33c52873fff61b7e32899c",
+    "check_location": "local and isolated candidate",
+    "checks": {
+      "backend": "success",
+      "frontend": "success",
+      "compose": "success"
+    },
+    "frontend_tests": 157,
+    "compose": [
+      "local config syntax",
+      "candidate rendered config and runtime"
+    ],
+    "prod_promotion": false,
+    "remote_git_write": false,
+    "base_postgresql_tests": 958,
+    "source_archive_sha256": "0222ccbadca52009b708c3691645b7276729578d68af2704cbfe8d1049e01475",
+    "patch_files": {
+      "CHANGELOG.fa.md": "aa17d3f0ea75467adc62fd66c5036c6fb17865f99d10dfa89419eb1951b5f06c",
+      "CHANGELOG.md": "054d0e13b439aa5183bb61d41f2163a7bda92cd28bf901bc16a3732b6af4feca",
+      "backend/core/release_notes.fa.json": "bdace744b0350654be98b7643c79eb600e0ff703c7e336a93d469a1afeb401aa",
+      "compose.internal.yaml": "2cca5f07242c9e724e2c480b9cf2765bf7abb607877d01c7af5bf6962e921c3e",
+      "docs/theme.fa.md": "89a55bec59cc57d57fc87f13174fae2a8aca09e3a61292dc0fe758aad28814fc",
+      "frontend/app/layout.tsx": "0f1b27dbde0b31a1b4b7f4ab5a7313590f46011a24cdc1b9a07171a00a07f83c",
+      "frontend/app/theme.css": "f937f4c860ce70fa56798fd388715eafeb73425780503263ad4c0ef2c14a8a6d",
+      "frontend/lib/seasonal-theme.server.ts": "f49abc14fbc39a84ef99c1bc9ca7c03eca6affcaee4e141dac30f43f48ec8263",
+      "frontend/package-lock.json": "8f603970dc4e9729e309674766728f8f25733b789e9bb44f7087a196fa6303f3",
+      "frontend/package.json": "1443b7898ce6f014fd5afe33b3e1f4cc142cb601592ea768d78f611bab1335d6",
+      "frontend/tests/seasonal-theme.test.ts": "336eae409b878d6a93d867ca71d049d52461a024cfc662d1457e59ffff1a65a6"
+    }
+  },
+  "public_https_verification": {
+    "version": "3.22.2",
+    "status": "PASS",
+    "tls_verified": true,
+    "version_checks": 6,
+    "admin_settings_http": 200,
+    "unauthenticated_settings_api_http": 401,
+    "active_theme": "yalda",
+    "homepage_yalda": "PASS",
+    "pomegranate_artwork": "PASS",
+    "theme_bundles": "PASS",
+    "otp_is_real": true,
+    "verified_at_utc": "2026-12-12T12:55:36.177443+00:00"
+  },
+  "public_browser_verification": [
+    {
+      "width": 1440,
+      "scheme": "light",
+      "background": "rgb(255, 222, 223)",
+      "footer": "#f8c9ce",
+      "homepage": "PASS",
+      "about": "PASS"
+    },
+    {
+      "width": 1440,
+      "scheme": "dark",
+      "background": "rgb(53, 19, 33)",
+      "footer": "#401724",
+      "homepage": "PASS",
+      "about": "PASS"
+    },
+    {
+      "width": 375,
+      "scheme": "light",
+      "background": "rgb(255, 222, 223)",
+      "footer": "#f8c9ce",
+      "homepage": "PASS",
+      "about": "PASS"
+    },
+    {
+      "width": 375,
+      "scheme": "dark",
+      "background": "rgb(53, 19, 33)",
+      "footer": "#401724",
+      "homepage": "PASS",
+      "about": "PASS"
+    }
+  ]
+}

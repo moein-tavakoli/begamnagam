@@ -201,6 +201,10 @@ input[aria-invalid="true"],textarea[aria-invalid="true"] { border-color: var(--e
 .home-flow .hero h1 { outline: none; }
 .hero-text-line { display:block; }
 .home-theme-control { display:inline-flex; }
+@media (min-width: 700px) and (max-height: 520px) {
+  .home-flow[data-view="welcome"] { height: auto; min-height: 100dvh; }
+  .home-flow .hero { height: auto; padding-block: 76px 46px; }
+}
 /* Short compositor entrances; backwards fill releases animation styles at rest. */
 @media (prefers-reduced-motion:no-preference) {
   .home-flow[data-view="welcome"] [data-home-enter],

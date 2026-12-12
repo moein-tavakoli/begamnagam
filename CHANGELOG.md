@@ -14,7 +14,12 @@ Historical release reports below contain deployment evidence and limitations.
 - Give the Yalda pomegranates a short bouncing entrance and a gentle repeating
   sway. Provide a pause control and a static image with reduced motion.
 - Verified the entrance, loop, pause, and reduced motion at desktop and 375px
-  widths, plus 157 frontend tests and TypeScript. Local version.
+  widths, plus 157 frontend tests and TypeScript.
+- Deployed to CT115 on 2026-12-12 from the verified `dev` commit after a
+  fresh backup. Applied migration `0068` and confirmed the saved theme, all
+  six frontends, and the Yalda motion assets over public HTTPS. The Yalda
+  animation was exercised with the production bundle in isolation.
+  [Deployment evidence](docs/deployments/ct115-3.23.1.json)
 
 ## 3.23.0 — 2026-12-12 — Mourning theme and seasonal brand colors
 

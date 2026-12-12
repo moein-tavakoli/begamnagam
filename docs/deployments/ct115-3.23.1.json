@@ -1,0 +1,239 @@
+{
+  "version": "3.23.1",
+  "source_commit": "c71a2cb4c0fabaae196c579ef53fbf8c3efe5fd0",
+  "source_archive_sha256": "077173ec9322bd740c58926665757da6c2901dfd160bba745b9fdbeb3a007f40",
+  "deployed": true,
+  "verified_at_utc": "2026-12-12T20:23:34.892519+00:00",
+  "backend_image": "sha256:003a7550d1ccda39d1ca489178a5065fa8bcdebe7a5878439260fed84f39a77e",
+  "frontend_image": "sha256:9012963935772e60e0199b600467a7ca627f13971e35a540053690c7fa4cff0f",
+  "asset_bridge_image": "sha256:1061eda619f4570995ca8f935f71296e54bd23a6fbda3c8925d12b12056060f3",
+  "services": {
+    "postgres": "healthy",
+    "redis": "healthy",
+    "rabbitmq": "healthy",
+    "proxy": "healthy",
+    "backend": "healthy",
+    "worker": "running",
+    "beat": "running",
+    "frontend": "healthy",
+    "frontend2": "healthy",
+    "frontend3": "healthy",
+    "frontend4": "healthy",
+    "frontend5": "healthy",
+    "frontend6": "healthy"
+  },
+  "frontends": {
+    "frontend": {
+      "version": "3.23.1",
+      "assets_verified": 37,
+      "recipient_routes": "PASS",
+      "theme_home": "PASS"
+    },
+    "frontend2": {
+      "version": "3.23.1",
+      "assets_verified": 37,
+      "recipient_routes": "PASS",
+      "theme_home": "PASS"
+    },
+    "frontend3": {
+      "version": "3.23.1",
+      "assets_verified": 37,
+      "recipient_routes": "PASS",
+      "theme_home": "PASS"
+    },
+    "frontend4": {
+      "version": "3.23.1",
+      "assets_verified": 37,
+      "recipient_routes": "PASS",
+      "theme_home": "PASS"
+    },
+    "frontend5": {
+      "version": "3.23.1",
+      "assets_verified": 37,
+      "recipient_routes": "PASS",
+      "theme_home": "PASS"
+    },
+    "frontend6": {
+      "version": "3.23.1",
+      "assets_verified": 37,
+      "recipient_routes": "PASS",
+      "theme_home": "PASS"
+    }
+  },
+  "postgresql_tests": 958,
+  "candidate_scoped_tests": 41,
+  "frontend_tests": 157,
+  "migrations_applied": [
+    "core.0068_mourning_seasonal_theme"
+  ],
+  "identity_requests_enabled": false,
+  "identity_setting_rows_preserved": true,
+  "scheduled_backup_status": "success",
+  "backup_finished_utc": "2026-12-12T20:20:27+00:00",
+  "admin_sms_settings_preserved": true,
+  "data_and_proxy_containers_preserved": true,
+  "lan_tv_board": {
+    "direct_url": "http://192.168.1.123/manage/monitoring/tv",
+    "status": 200,
+    "approved_ip_monitoring_data": true,
+    "frame_ancestors": [
+      "http://tv.ir",
+      "http://192.168.1.117:8080"
+    ],
+    "public_route_status": 404,
+    "ordinary_management_https_redirect": true,
+    "firewall_preserved": true
+  },
+  "seasonal_theme": {
+    "active": "default",
+    "public_home": "PASS",
+    "isolated_choices_verified": [
+      "yalda",
+      "mourning",
+      "default"
+    ],
+    "settings_authentication_required": true,
+    "artwork_sha256": "261f08c11c80d3e3bbee7fe3242467f2c46c0756641691b1c3f7bc0e6b2f26a6"
+  },
+  "https": {
+    "version": "3.23.1",
+    "transport": "domain_https_via_internal_nginx",
+    "tls_certificate_verified": true,
+    "feature_bundles": "PASS",
+    "manifest": "PASS",
+    "service_worker": "PASS",
+    "otp_is_real": true,
+    "package_checkout_enabled": true,
+    "anonymous_private_documentation": "denied",
+    "management_headers": "PASS",
+    "sms_edge": {
+      "https_direct_code_ready": true,
+      "http_direct_code_ready": true,
+      "prefixed_links": "PASS",
+      "unchanged_older_root_codes": "PASS",
+      "tls_verified": true
+    }
+  },
+  "management_settings_requires_authentication": true,
+  "verification_sms_sent": 0,
+  "verification_otp_sent": 0,
+  "verification_payments": 0,
+  "database": {
+    "existing_postgres_container_preserved": true,
+    "existing_postgres_mount_preserved": true,
+    "imported_local_database": false
+  },
+  "admin_support_sms_enabled": true,
+  "dev_validation": {
+    "source_branch": "dev",
+    "source_commit": "c71a2cb4c0fabaae196c579ef53fbf8c3efe5fd0",
+    "check_location": "local and isolated candidate",
+    "checks": {
+      "backend": "success",
+      "frontend": "success",
+      "compose": "success"
+    },
+    "frontend_tests": 157,
+    "compose": [
+      "local config syntax",
+      "candidate rendered config and runtime"
+    ],
+    "prod_promotion": false,
+    "remote_git_write": true,
+    "source_archive_sha256": "077173ec9322bd740c58926665757da6c2901dfd160bba745b9fdbeb3a007f40",
+    "patch_files": {},
+    "postgresql_tests": 958,
+    "postgresql_full_suite_baseline": "120a77325c9affca3c09d504f6ac1b5964bf727c",
+    "pushed_ref": "refs/heads/dev",
+    "browser_motion": [
+      "1440x900",
+      "375x812"
+    ]
+  },
+  "public_https_verification": {
+    "version": "3.23.1",
+    "status": "PASS",
+    "tls_verified": true,
+    "version_checks": 6,
+    "admin_settings_http": 200,
+    "unauthenticated_settings_api_http": 401,
+    "active_theme": "default",
+    "home_theme": "PASS",
+    "mourning_option_bundle": "PASS",
+    "pomegranate_artwork": "PASS",
+    "theme_bundles": "PASS",
+    "yalda_motion_css": "PASS",
+    "otp_is_real": true,
+    "verified_at_utc": "2026-12-12T20:24:49.646704+00:00"
+  },
+  "public_browser_verification": [
+    {
+      "width": 1440,
+      "scheme": "light",
+      "active_theme": "default",
+      "brand_color": "rgb(247, 198, 80)",
+      "homepage": "PASS",
+      "navigation": "PASS"
+    },
+    {
+      "width": 375,
+      "scheme": "dark",
+      "active_theme": "default",
+      "brand_color": "rgb(247, 198, 80)",
+      "homepage": "PASS",
+      "navigation": "PASS"
+    }
+  ],
+  "isolated_yalda_motion_browser_verification": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "motion": {
+        "bounce": [
+          "translateY(-30px) rotate(-5deg) scale(0.93)",
+          "translateY(3px) rotate(2deg) scale(1.035, 0.96)",
+          "translateY(-13px) rotate(-1.6deg) scale(0.99, 1.02)",
+          "translateY(1px) rotate(0.9deg) scale(1.015, 0.99)",
+          "translateY(-3px) rotate(-0.5deg)",
+          "none"
+        ],
+        "loopDelay": 1000,
+        "loopDuration": 6000,
+        "repeats": true,
+        "settled": "none",
+        "swayed": "matrix(0.999263, -0.0383878, 0.0383878, 0.999263, -2, -4)",
+        "repeated": "matrix(0.999263, -0.0383878, 0.0383878, 0.999263, -2, -4)"
+      },
+      "pause": "PASS",
+      "reducedMotion": "PASS",
+      "compose": "PASS"
+    },
+    {
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "motion": {
+        "bounce": [
+          "translateY(-30px) rotate(-5deg) scale(0.93)",
+          "translateY(3px) rotate(2deg) scale(1.035, 0.96)",
+          "translateY(-13px) rotate(-1.6deg) scale(0.99, 1.02)",
+          "translateY(1px) rotate(0.9deg) scale(1.015, 0.99)",
+          "translateY(-3px) rotate(-0.5deg)",
+          "none"
+        ],
+        "loopDelay": 1000,
+        "loopDuration": 6000,
+        "repeats": true,
+        "settled": "none",
+        "swayed": "matrix(0.999263, -0.0383878, 0.0383878, 0.999263, -2, -4)",
+        "repeated": "matrix(0.999263, -0.0383878, 0.0383878, 0.999263, -2, -4)"
+      },
+      "pause": "PASS",
+      "reducedMotion": "PASS",
+      "compose": "PASS"
+    }
+  ]
+}

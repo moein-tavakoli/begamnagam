@@ -129,7 +129,9 @@ export function HomeFlow() {
           </div>
         </div>
         <div className="hero-art">
-          {isYalda
+          {seasonalTheme === "mourning" ? <div className={styles.mourningArt} aria-hidden="true">
+            <span className="brand-mark"><Icon name="chat" size={48} /></span>
+          </div> : isYalda
             ? <img className={styles.yaldaArt} src="/images/yalda-pomegranate.webp" width={720} height={720} alt="" />
             : <LetterFlight active={!composing} />}
           <HomeTrustMarks active={!composing} />

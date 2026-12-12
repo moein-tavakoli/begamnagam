@@ -9,6 +9,15 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.23.0 — 2026-12-12 — Mourning theme and seasonal brand colors
+
+- Add a staff-selectable black and charcoal theme for mourning observances.
+  The Yalda brand mark is red and selecting the standard appearance restores
+  the original brand color.
+- Verified 958 backend tests on PostgreSQL and Redis, frontend tests,
+  TypeScript, migration consistency, and theme changes from Site Settings in
+  desktop and mobile browsers. Local version.
+
 ## 3.22.0 — 2026-12-12 — Seasonal site themes
 
 - Add a staff setting to activate the Yalda theme or restore the standard

@@ -6,7 +6,7 @@ import Card from "@mui/material/Card";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import type { SeasonalTheme } from "@/lib/theme";
+import { isSeasonalTheme, seasonalThemes, type SeasonalTheme } from "@/lib/theme";
 import { ManagementButton, ManagementSelect } from "./management-ui";
 
 type Settings = { theme: SeasonalTheme; revision: number };
@@ -78,13 +78,13 @@ export function SeasonalThemeSettings({ onFailure }: { onFailure: (error: unknow
       </ManagementButton>}
       {settings && <>
         <ManagementSelect id={fieldId} label="تم سایت" value={selected} disabled={loading || saving}
-          helperText="تم شب یلدا، رنگ اناری و تصویر انار را به سایت اضافه می‌کند."
+          helperText="تم یلدا اناری است و تم عزاداری ظاهر سیاه و خاکستری دارد."
           onChange={event => {
-            setSelected(event.target.value === "yalda" ? "yalda" : "default");
+            const theme = event.target.value;
+            if (isSeasonalTheme(theme)) setSelected(theme);
             setSaved(false);
           }}>
-          <option value="default">ظاهر عادی</option>
-          <option value="yalda">شب یلدا</option>
+          {seasonalThemes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
         </ManagementSelect>
         <ManagementButton disabled={loading || saving || selected === settings.theme}>
           {saving ? "در حال ذخیره…" : "ذخیرهٔ تم"}

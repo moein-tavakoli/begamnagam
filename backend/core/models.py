@@ -285,6 +285,7 @@ class SeasonalThemeSettings(models.Model):
     class Theme(models.TextChoices):
         DEFAULT = 'default', 'ظاهر عادی'
         YALDA = 'yalda', 'شب یلدا'
+        MOURNING = 'mourning', 'عزاداری'
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     theme = models.CharField(max_length=16, choices=Theme, default=Theme.DEFAULT)

@@ -35,12 +35,17 @@ class SeasonalThemeTests(TestCase):
         self.assertEqual(self.save_theme(self.client, 'default', 0).status_code, 409)
         self.assertEqual(self.save_theme(self.client, 'other', 1).status_code, 422)
         self.assertEqual(self.save_theme(self.client, 'yalda', 1).json(), result.json())
-        self.assertEqual(self.save_theme(self.client, 'default', 1).json(), {'theme': 'default', 'revision': 2})
+        mourning = {'theme': 'mourning', 'revision': 2}
+        self.assertEqual(self.save_theme(self.client, 'mourning', 1).json(), mourning)
+        self.assertEqual(self.client.get(MANAGEMENT_PATH).json(), mourning)
+        self.assertEqual(visitor.get(PUBLIC_PATH).json(), {'theme': 'mourning'})
+        self.assertEqual(self.save_theme(self.client, 'default', 2).json(), {'theme': 'default', 'revision': 3})
         self.assertEqual(visitor.get(PUBLIC_PATH).json(), {'theme': 'default'})
         changes = OperatorAudit.objects.filter(actor=self.manager, action='update_seasonal_theme')
         self.assertCountEqual(changes.values_list('before', 'after'), [
             ({'theme': 'default'}, {'theme': 'yalda'}),
-            ({'theme': 'yalda'}, {'theme': 'default'}),
+            ({'theme': 'yalda'}, {'theme': 'mourning'}),
+            ({'theme': 'mourning'}, {'theme': 'default'}),
         ])
 
     def test_mutation_requires_permission_and_csrf(self):

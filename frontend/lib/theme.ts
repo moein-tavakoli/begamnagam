@@ -1,5 +1,15 @@
 export type Theme = "light" | "dark";
-export type SeasonalTheme = "default" | "yalda";
+export const seasonalThemes = [
+  { value: "default", label: "ظاهر عادی" },
+  { value: "yalda", label: "شب یلدا" },
+  { value: "mourning", label: "عزاداری" },
+] as const;
+export type SeasonalTheme = typeof seasonalThemes[number]["value"];
+
+export function isSeasonalTheme(value: unknown): value is SeasonalTheme {
+  return seasonalThemes.some(theme => theme.value === value);
+}
+
 export const THEME_STORAGE_KEY = "begamnagam.theme";
 export const THEME_COLORS = { light: "#f2eeff", dark: "#15111d" };
 

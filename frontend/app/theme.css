@@ -73,7 +73,7 @@ html[data-theme-transition] * { transition-property: transform, opacity !importa
 
 .home-account-actions { position: absolute; z-index: 3; top: 18px; inset-inline-start: 20px; display: flex; align-items: center; gap: 8px; }
 .home-account-actions .home-profile-link { position: static; }
-.brand-mark { background: var(--lime); color: var(--accent-ink); }
+.brand-mark { background: var(--brand-mark-bg, var(--lime)); color: var(--brand-mark-ink, var(--accent-ink)); }
 
 @media (max-width: 699px) {
   .home-account-actions { top: 14px; inset-inline-start: 16px; }
@@ -99,6 +99,8 @@ html[data-theme-transition] * { transition-property: transform, opacity !importa
 }
 
 html[data-seasonal-theme="yalda"] body:not(:has([data-management-layout])) {
+  --brand-mark-bg: #b51f3e;
+  --brand-mark-ink: #fff3f4;
   --bg: #fff3ef;
   --pale: #fae3e1;
   --soft: #f9ece8;
@@ -138,4 +140,55 @@ html[data-seasonal-theme="yalda"][data-theme="dark"] .home-flow .hero {
   --warm-line: #965467;
   background: radial-gradient(ellipse at 24% 26%, #752439, transparent 64%),
     linear-gradient(145deg, #4b1829, #290e1b);
+}
+
+html[data-seasonal-theme="mourning"] body:not(:has([data-management-layout])) {
+  color-scheme: dark;
+  --bg: #111113;
+  --surface: #1d1d20;
+  --ink: #f4f4f5;
+  --muted: #c3c3c9;
+  --green: #eeeeef;
+  --green-hover: #d7d7db;
+  --pale: #303035;
+  --lime: #d4d4d8;
+  --yellow: #454549;
+  --purple: #888890;
+  --coral: #48484d;
+  --line: #45454a;
+  --control-line: #85858d;
+  --focus: #e1e1e6;
+  --soft: #27272b;
+  --soft-ink: #dddddf;
+  --accent-line: #64646c;
+  --warm: #2b2b30;
+  --warm-ink: #e2e2e5;
+  --warm-line: #626269;
+  --rose: #353037;
+  --success: #b5e3c9;
+  --success-bg: #223b31;
+  --success-line: #567d66;
+  --error: #ffc0cf;
+  --error-bg: #432634;
+  --placeholder: #aeafb6;
+  --footer-bg: #19191c;
+  --on-ink: #171719;
+  --accent-ink: #171719;
+  --action-orange: #dedee2;
+  --action-orange-hover: #f4f4f5;
+  --hero: #1e1e21;
+  --hero-muted: #d1d1d5;
+  --hero-details: #e1e1e4;
+  --hero-highlight: #56565e;
+  --brand-mark-bg: #26262b;
+  --brand-mark-ink: #f4f4f5;
+}
+
+html[data-seasonal-theme="mourning"] .brand-mark {
+  border: 1px solid var(--control-line);
+}
+
+html[data-seasonal-theme="mourning"] .home-flow .hero {
+  background: radial-gradient(ellipse at 27% 28%, #2d2d32, transparent 65%),
+    linear-gradient(145deg, var(--hero), #141416);
 }

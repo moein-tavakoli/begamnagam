@@ -35,7 +35,7 @@ ASCII یکسان‌سازی می‌شود. این قاعده متن تازه ر�
 ## تم‌های مناسبتی
 
 `GET /api/v1/seasonal-theme` بدون ورود فقط `theme` را با مقدار
-`default` یا `yalda` برمی‌گرداند. پاسخ `no-store` است.
+`default`، `yalda` یا `mourning` برمی‌گرداند. پاسخ `no-store` است.
 `GET /api/v1/manage/seasonal-theme` مقدار فعال و `revision` را می‌دهد.
 `PUT` روی همان مسیر مدیریتی هر دو فیلد را می‌پذیرد، به مجوز
 `core.manage_site_limits` و CSRF نیاز دارد و با revision قدیمی پاسخ

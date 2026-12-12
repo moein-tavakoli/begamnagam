@@ -281,6 +281,20 @@ class IdentityRequestSettings(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name='single_identity_request_settings')]
 
 
+class SeasonalThemeSettings(models.Model):
+    class Theme(models.TextChoices):
+        DEFAULT = 'default', 'ظاهر عادی'
+        YALDA = 'yalda', 'شب یلدا'
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    theme = models.CharField(max_length=16, choices=Theme, default=Theme.DEFAULT)
+    revision = models.PositiveIntegerField(default=0, editable=False)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name='single_seasonal_theme_settings')]
+
+
 class IdentityConsent(models.Model):
     class Status(models.TextChoices):
         PENDING = 'pending', 'منتظر تأیید'

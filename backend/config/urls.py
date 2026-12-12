@@ -16,6 +16,7 @@ from core import kavenegar_settings, sms_template_settings, zibal_settings
 from core import manual_payment_views, support_views, provider_balances
 from core import personal_share
 from core import identity_consent, identity_settings
+from core import seasonal_themes
 from core import conversion_experiments, product_funnel, text_trials
 from core import admin_broadcasts
 
@@ -78,6 +79,7 @@ urlpatterns = [
     path('api/v1/manage/monitoring/access', monitoring_access.access),
     path('api/v1/manage/monitoring/settings', monitoring_access.configuration),
     path('api/v1/manage/identity-settings', identity_settings.configuration),
+    path('api/v1/manage/seasonal-theme', seasonal_themes.configuration),
     path("api/v1/manage/records/<slug:resource>", management.records),
     path("api/v1/manage/users/<int:account_id>", management.user_summary),
     path("api/v1/manage/users/<int:account_id>/activity", management.user_activity),
@@ -93,6 +95,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("healthz", views.health),
     path("api/v1/bootstrap", views.bootstrap),
+    path("api/v1/seasonal-theme", seasonal_themes.active_theme),
     path("api/v1/auth/request-otp", views.request_otp),
     path("api/v1/auth/verify-otp", views.verify_otp),
     path("api/v1/auth/logout", views.logout_view),

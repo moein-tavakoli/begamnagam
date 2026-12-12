@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import { LetterFlight } from "./letter-flight";
 import { HomeTrustMarks } from "./home-trust-marks";
 import { ThemeToggle } from "./theme-toggle";
+import { useTheme } from "./theme-provider";
 import { changeHomeView, useComposeView } from "@/lib/use-compose-view";
 import { HomeLogout } from "./home-logout";
 import { AppVersion } from "./app-version";
@@ -34,6 +35,8 @@ const Composer = dynamic<HomeComposerProps>(() => import("./composer").then(
 });
 
 export function HomeFlow() {
+  const { seasonalTheme } = useTheme();
+  const isYalda = seasonalTheme === "yalda";
   const composing = useComposeView();
   const [composerOpened, setComposerOpened] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -99,6 +102,7 @@ export function HomeFlow() {
           <span className="home-theme-control" data-home-enter="theme"><ThemeToggle /></span>
         </div>
         <div className="hero-copy">
+          {isYalda && <p className={styles.yaldaGreeting}>شب یلدا مبارک</p>}
           <h1 id="welcome-title" tabIndex={-1}>
             <span className="hero-text-line" data-home-enter="title-first">یه حرف خوب،</span>
             <span className="hero-text-line" data-home-enter="title-last">یه <span className="highlight-text">حال خوب‌تر.</span></span>
@@ -124,7 +128,12 @@ export function HomeFlow() {
             <Link href="/invitations" prefetch={false}>دعوت دوستان</Link>
           </div>
         </div>
-        <div className="hero-art"><LetterFlight active={!composing} /><HomeTrustMarks active={!composing} /></div>
+        <div className="hero-art">
+          {isYalda
+            ? <img className={styles.yaldaArt} src="/images/yalda-pomegranate.webp" width={720} height={720} alt="" />
+            : <LetterFlight active={!composing} />}
+          <HomeTrustMarks active={!composing} />
+        </div>
         <HomeLogout />
         <AppVersion />
       </section>

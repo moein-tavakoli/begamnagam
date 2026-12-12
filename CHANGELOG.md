@@ -9,6 +9,17 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.22.0 — 2026-12-12 — Seasonal site themes
+
+- Add a staff setting to activate the Yalda theme or restore the standard
+  appearance. Yalda brings a pomegranate-red palette to the public site and
+  pomegranate artwork and a greeting to the home page in light and dark modes.
+  The standard appearance is the default.
+  [Theme settings and rollout](docs/theme.fa.md)
+- Verified 958 backend tests with PostgreSQL and Redis, 156 frontend tests,
+  TypeScript, migration consistency, and the staff and visitor flows at
+  desktop and 375px mobile widths. Local version.
+
 ## 3.21.0 — 2026-12-12 — Gift a message package
 
 - Add a three-message gift package for 15,000 toman. After verified payment,

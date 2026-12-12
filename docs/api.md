@@ -32,6 +32,15 @@ ASCII یکسان‌سازی می‌شود. این قاعده متن تازه ر�
 وب و API از همان قالب برای پیش‌نمایش تازه استفاده می‌کنند و سفارش متن کامل
 تأییدشده را نگه می‌دارد. [ویرایشگر قالب و قرارداد خصوصی مدیریت](sms-template.fa.md).
 
+## تم‌های مناسبتی
+
+`GET /api/v1/seasonal-theme` بدون ورود فقط `theme` را با مقدار
+`default` یا `yalda` برمی‌گرداند. پاسخ `no-store` است.
+`GET /api/v1/manage/seasonal-theme` مقدار فعال و `revision` را می‌دهد.
+`PUT` روی همان مسیر مدیریتی هر دو فیلد را می‌پذیرد، به مجوز
+`core.manage_site_limits` و CSRF نیاز دارد و با revision قدیمی پاسخ
+`409 settings_changed` می‌دهد. پیش‌فرض `default` با revision صفر است.
+
 ## محدودیت مصرف هدیه برای پیام آماده
 
 `GET/POST /api/v1/manage/limits` در بخش «هدیهٔ پیام» مقادیر

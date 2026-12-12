@@ -66,6 +66,7 @@ const ManagementStaff=dynamic(()=>import('./management-staff').then(module=>modu
 const ManagementMonitoring=dynamic(()=>import('./management-monitoring').then(module=>module.ManagementMonitoring),{loading:()=> <Loading/>});
 const MonitoringAccessSettings=dynamic(()=>import('./monitoring-access-settings').then(module=>module.MonitoringAccessSettings),{loading:()=> <Loading/>});
 const IdentityRequestSettings=dynamic(()=>import('./identity-request-settings').then(module=>module.IdentityRequestSettings),{loading:()=> <Loading/>});
+const SeasonalThemeSettings=dynamic(()=>import('./seasonal-theme-settings').then(module=>module.SeasonalThemeSettings),{loading:()=> <Loading/>});
 const SmsTemplateSettings=dynamic(()=>import('./sms-template-settings').then(module=>module.SmsTemplateSettings),{loading:()=> <Loading/>});
 const ManagementSmsBroadcast=dynamic(()=>import('./management-sms-broadcast').then(module=>module.ManagementSmsBroadcast),{loading:()=> <Loading/>});
 
@@ -303,7 +304,7 @@ function Limits({ onFailure, canManageMonitoringAccess, canManageZibal }: { onFa
   const onSaved = (updated: LimitSettings) => { setData(updated); setSaved(true); };
   const load = useCallback(async () => { setError(""); try { setData(await api<LimitSettings>("/manage/limits")); } catch (e) { setError(errorMessage(e)); onFailure(e); } }, [onFailure]);
   useEffect(() => { void load(); }, [load]);
-  return <Stack spacing={3}><IdentityRequestSettings onFailure={onFailure}/>{canManageMonitoringAccess&&<MonitoringAccessSettings onFailure={onFailure}/>}
+  return <Stack spacing={3}><SeasonalThemeSettings onFailure={onFailure}/><IdentityRequestSettings onFailure={onFailure}/>{canManageMonitoringAccess&&<MonitoringAccessSettings onFailure={onFailure}/>}
     {canManageZibal&&<ZibalSettings onFailure={onFailure} onSaved={load}/>} {error&&<Failure message={error} retry={()=>void load()}/>} {saved&&<Alert severity="success">تنظیمات ذخیره شد.</Alert>}{!data?!error&&<Loading/>:<>
     <Alert severity="info">سه ارسال هدیهٔ اولیه رایگان می‌مانند. صفر در بازه‌های شمارش و فاصله‌ها همان محدودیت را خاموش می‌کند. برای ارسال در تمام شبانه‌روز، گزینهٔ «ارسال فقط در ساعت مجاز» را بردارید.</Alert>
     {data.gateway_problem&&<Alert severity="warning">درگاه آمادهٔ فعال‌سازی نیست: {data.gateway_problem}</Alert>}

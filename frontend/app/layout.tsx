@@ -8,6 +8,7 @@ import "./globals.css";
 import "./theme.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { readSeasonalTheme } from "@/lib/seasonal-theme.server";
 import { AppProvider } from "@/components/app-provider";
 import { Header, Footer, MobileNav, SkipToContent } from "@/components/chrome";
 
@@ -33,14 +34,15 @@ export default async function RootLayout({
     return <html lang="fa" dir="rtl" data-theme="dark"><body>{children}</body></html>;
   }
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
+  const seasonalTheme = await readSeasonalTheme();
   return (
-    <html lang="fa" dir="rtl" data-theme="light" suppressHydrationWarning>
+    <html lang="fa" dir="rtl" data-theme="light" data-seasonal-theme={seasonalTheme} suppressHydrationWarning>
       <head>
         <script id="theme-init" nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
         <SkipToContent />
-        <ThemeProvider>
+        <ThemeProvider seasonalTheme={seasonalTheme}>
           <AppProvider>
             <PWAFoundation />
             <Header />

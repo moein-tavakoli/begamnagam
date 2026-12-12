@@ -1,4 +1,5 @@
 export type Theme = "light" | "dark";
+export type SeasonalTheme = "default" | "yalda";
 export const THEME_STORAGE_KEY = "begamnagam.theme";
 export const THEME_COLORS = { light: "#f2eeff", dark: "#15111d" };
 

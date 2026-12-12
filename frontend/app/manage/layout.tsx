@@ -12,5 +12,7 @@ export default async function ManagementLayout({ children }: { children: React.R
   if ((await headers()).get(monitoringTvRenderHeader) === "1") {
     return <ManagementTheme>{children}</ManagementTheme>;
   }
-  return <ManagementTheme><Suspense fallback={<p role="status">در حال دریافت مدیریت…</p>}><ManagementConsole>{children}</ManagementConsole></Suspense></ManagementTheme>;
+  return <div data-management-layout>
+    <ManagementTheme><Suspense fallback={<p role="status">در حال دریافت مدیریت…</p>}><ManagementConsole>{children}</ManagementConsole></Suspense></ManagementTheme>
+  </div>;
 }

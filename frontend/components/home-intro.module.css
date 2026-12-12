@@ -21,6 +21,30 @@
   background: var(--action-orange-hover);
 }
 
+.yaldaGreeting {
+  margin-block: 0 4px;
+  color: #ffd28b;
+  font-size: clamp(13px, 2vw, 16px);
+  font-weight: 700;
+}
+
+.yaldaArt {
+  display: block;
+  width: min(100%, 400px, 44dvh);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 32px #29051065);
+}
+
+:global(html[data-seasonal-theme="yalda"]) .sendButton {
+  background: #ffe2b7;
+  color: #561223;
+}
+
+:global(html[data-seasonal-theme="yalda"]) .sendButton:hover:not(:disabled) {
+  background: #ffd28b;
+}
+
 .audiences {
   margin-block-start: 14px;
 }
@@ -81,6 +105,12 @@
 .shareCopy p:empty { display: none; }
 
 @media (max-width: 699px) {
+  .yaldaArt {
+    width: 100%;
+    height: 100%;
+    max-width: 300px;
+  }
+
   .paths {
     display: grid;
     grid-template-columns: auto auto;

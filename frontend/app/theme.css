@@ -97,3 +97,45 @@ html[data-theme-transition] * { transition-property: transform, opacity !importa
   --warm-line: #eddea9; --success: #28533b; --success-bg: #d9efdf;
   --error: #a32640; --error-bg: #fff0f2;
 }
+
+html[data-seasonal-theme="yalda"] body:not(:has([data-management-layout])) {
+  --bg: #fff3ef;
+  --pale: #fae3e1;
+  --soft: #f9ece8;
+  --soft-ink: #753844;
+  --line: #ead4d0;
+  --accent-line: #e2bcbf;
+  --focus: #a82543;
+  --footer-bg: #f5dfda;
+}
+
+html[data-seasonal-theme="yalda"][data-theme="dark"] body:not(:has([data-management-layout])) {
+  --bg: #1d1017;
+  --surface: #2b1820;
+  --pale: #40212d;
+  --soft: #37202a;
+  --soft-ink: #f5c5ce;
+  --line: #5a3744;
+  --accent-line: #815062;
+  --focus: #ffadc0;
+  --footer-bg: #28151e;
+}
+
+html[data-seasonal-theme="yalda"] .home-flow .hero {
+  --hero-muted: #ffe3e4;
+  --hero-details: #fbd4d6;
+  --hero-highlight: #bd6373;
+  --focus: #ffe2b7;
+  --warm: #ffede3;
+  --warm-line: #f6cfc2;
+  color: #fff5ec;
+  background: radial-gradient(ellipse at 24% 26%, #ab3049, transparent 62%),
+    linear-gradient(145deg, #7d1b32, #521426);
+}
+
+html[data-seasonal-theme="yalda"][data-theme="dark"] .home-flow .hero {
+  --warm: #4a1b29;
+  --warm-line: #965467;
+  background: radial-gradient(ellipse at 24% 26%, #752439, transparent 64%),
+    linear-gradient(145deg, #4b1829, #290e1b);
+}

@@ -1,11 +1,16 @@
 "use client";
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { storedTheme, THEME_COLORS, THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
+import { storedTheme, THEME_COLORS, THEME_STORAGE_KEY, type SeasonalTheme, type Theme } from "@/lib/theme";
 
-const ThemeContext = createContext<{ theme: Theme; changing: boolean; toggle: (button: HTMLButtonElement) => void } | null>(null);
+const ThemeContext = createContext<{
+  theme: Theme;
+  seasonalTheme: SeasonalTheme;
+  changing: boolean;
+  toggle: (button: HTMLButtonElement) => void;
+} | null>(null);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({ children, seasonalTheme }: { children: ReactNode; seasonalTheme: SeasonalTheme }) {
   const [theme, setTheme] = useState<Theme>("light");
   const [changing, setChanging] = useState(false);
   const preference = useRef<Theme | null>(null);
@@ -92,7 +97,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     })();
   }
 
-  return <ThemeContext.Provider value={{ theme, changing, toggle }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, seasonalTheme, changing, toggle }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from .budget import reserve_cost, observe_cost
-from .invitations import compose, lock_phone
+from .invitations import INVITE_BODY, PREPARED_INVITE_BODY, compose, lock_phone
 from .models import Account, Invitation, InvitationSend, Order, RecipientGrant, SafetyControl
 from .privacy import decrypt, digest
 from .providers import Kavenegar, ProviderDisabled, ProviderRejected, ProviderUnknown
@@ -62,7 +62,9 @@ def check_snapshot(send):
     lines = send.full_sms.split('\n')
     if len(lines) != 4:
         return False
-    landing, link = lines[-2:]
+    _, invitation_body, landing, link = lines
+    if invitation_body not in {INVITE_BODY, PREPARED_INVITE_BODY}:
+        return False
     origin, separator, path = link.removeprefix('لغو: ').partition('/')
     if not separator or origin not in {sms_origin(), site_sms_origin()}:
         return False
@@ -73,7 +75,8 @@ def check_snapshot(send):
         return False
     return (re.fullmatch(STOP_TOKEN_PATTERN, token) is not None
         and (not root_path or origin == settings.SMS_LINK_HOST)
-        and send.full_sms == compose(token, origin=origin, root_path=root_path, invite_code=invite_code)
+        and send.full_sms == compose(token, origin=origin, root_path=root_path, invite_code=invite_code,
+                                    prepared=invitation_body == PREPARED_INVITE_BODY)
         and RecipientGrant.objects.filter(invitation_send=send, token_digest=digest('recipient-token:'+token)).exists())
 
 

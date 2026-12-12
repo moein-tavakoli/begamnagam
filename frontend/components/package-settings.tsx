@@ -47,7 +47,7 @@ export function PackageSettings({ onFailure }: { onFailure: (error: unknown) => 
       {loading ? <Typography role="status">در حال دریافت بسته‌ها…</Typography> : <Grid container spacing={2}>{packages.map(item => <Grid key={item.id} size={{ xs: 12, md: 6 }}>
         <Stack component="article" spacing={2} sx={{ p: 2, height: '100%', border: 1, borderColor: 'divider', borderRadius: 2 }}>
           <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }} spacing={1}><Typography variant="subtitle1" component="h3">{item.name}</Typography><Chip size="small" color={item.active ? 'success' : 'default'} label={item.active ? "فعال" : "غیرفعال"} /></Stack>
-          <Typography variant="body2" color="text.secondary">{managementNumber(item.message_count)} پیام · {toman(item.price_toman)}</Typography>
+          <Typography variant="body2" color="text.secondary">{managementNumber(item.message_count)} پیام · {toman(item.price_toman)}{item.gift_only ? ' · بستهٔ هدیه' : ''}</Typography>
           <Box><ManagementButton type="button" className="secondary" startIcon={<EditIcon />} onClick={() => { setEditing(item); setNotice(""); }}>ویرایش {item.name}</ManagementButton></Box>
         </Stack>
       </Grid>)}</Grid>}
@@ -62,7 +62,7 @@ function PackageForm({ value, onSaved, onFailure }: { value: MessagePackage | nu
     event.preventDefault(); const form = event.currentTarget, data = new FormData(form); setBusy(true); setError("");
     try {
       await api(value ? `/manage/packages/${value.id}` : "/manage/packages", { method: "POST", body: {
-        values: { name: String(data.get("name")), message_count: Number(data.get("message_count")), price_toman: Number(data.get("price_toman")), active: data.get("active") === "on", sort_order: Number(data.get("sort_order")) },
+        values: { name: String(data.get("name")), message_count: Number(data.get("message_count")), price_toman: Number(data.get("price_toman")), active: data.get("active") === "on", sort_order: Number(data.get("sort_order")), gift_only: data.get("gift_only") === "on" },
         revision: value?.revision ?? 0, reason: managementReason("packages"),
       } });
       form.reset(); await onSaved();
@@ -80,6 +80,7 @@ function PackageForm({ value, onSaved, onFailure }: { value: MessagePackage | nu
         <Grid size={{ xs: 12, md: 6 }}><ManagementDigitInput label="ترتیب نمایش" name="sort_order" type="number" min={0} max={2147483647} required defaultValue={value?.sort_order ?? 0} /></Grid>
       </Grid>
       <FormControlLabel control={<ManagementInput name="active" type="checkbox" defaultChecked={value?.active ?? false} />} label="این بسته فعال باشد و به کاربران نمایش داده شود" />
+      <FormControlLabel control={<ManagementInput name="gift_only" type="checkbox" defaultChecked={value?.gift_only ?? false} />} label="فقط برای خرید هدیه" />
       <Box><ManagementButton startIcon={<SaveIcon />} disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیرهٔ بسته"}</ManagementButton></Box>
     </Stack>
   </Stack></Card>;

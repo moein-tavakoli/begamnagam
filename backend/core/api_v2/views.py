@@ -74,7 +74,7 @@ def catalog_data():
                          for item in catalog['categories']],
             'message_tones': tone_choices(config), 'default_message_tone': resolve_tone(None, config),
             'rewrite_mode': config.provider if freeform else 'template', 'freeform_enabled': freeform,
-            'message_packages': [package_data(item) for item in MessagePackage.objects.filter(active=True)],
+            'message_packages': [package_data(item) for item in MessagePackage.objects.filter(active=True, gift_only=False)],
             'package_checkout_enabled': checkout_enabled(), 'payment_options': payment_options(),
             'terms_version': settings.TERMS_VERSION, 'support_contact': settings.SUPPORT_CONTACT,
             'invitation_policy': {'consent_version': invitation_service.CONSENT_VERSION,
@@ -175,7 +175,7 @@ def examples(request, category_id):
 
 @resource(get=op('listPackages', 'Credits and payments', 'List available message packages', 'PackagePage', auth=False))
 def packages(request):
-    return static_page([package_data(item) for item in MessagePackage.objects.filter(active=True)])
+    return static_page([package_data(item) for item in MessagePackage.objects.filter(active=True, gift_only=False)])
 
 
 @resource(post=op('validateRecipient', 'Messages', 'Normalize the entered destination phone', 'RecipientValidation',

@@ -7,7 +7,7 @@ from django.db.models import Count, Exists, F, OuterRef, Q, Subquery, Value
 from django.utils import timezone
 
 from core.models import Account, CreditPurchase, Order, PaymentAttempt, ProductFunnelEvent
-from core.product_funnel import FORM_EVENTS, PACKAGE_EVENTS, RETENTION_DAYS, third_confirmed_gift
+from core.product_funnel import FORM_EVENTS, PACKAGE_EVENTS, RETENTION_DAYS, confirmed_gift_at
 
 
 def parse_time(value):
@@ -44,7 +44,7 @@ def signup_metrics(events):
 
 
 def customer_purchases():
-    return CreditPurchase.objects.filter(environment='live').exclude(
+    return CreditPurchase.objects.filter(environment='live', gift__isnull=True).exclude(
         payment_method='card', wallet_refund_consent=False)
 
 
@@ -52,6 +52,7 @@ def package_metrics(events):
     purchases = customer_purchases().filter(owner_id=OuterRef('user_id'))
     gateway_failures = in_window(PaymentAttempt.objects.filter(
         purchase__owner_id=OuterRef('user_id'), purchase__environment='live',
+        purchase__gift__isnull=True,
         environment='live', provider__in=['zibal', 'zarinpal'], status='failed'), 'checked_at')
     return {
         **event_counts(events, PACKAGE_EVENTS.keys() - {'payment_error'}),
@@ -87,6 +88,7 @@ class Command(BaseCommand):
         parser.add_argument('--since', required=True, help='First cohort timestamp (inclusive, from deployment).')
         parser.add_argument('--until', required=True, help='Last cohort timestamp (exclusive).')
         parser.add_argument('--window-days', type=int, default=7)
+        parser.add_argument('--prepared-gift-limit', type=int, help='Use the prepared gift cap in effect during this observation period.')
 
     def handle(self, *args, **options):
         since, until = (parse_time(options[key]) for key in ('since', 'until'))
@@ -101,21 +103,29 @@ class Command(BaseCommand):
             deletion_requested_at__isnull=True)
         signup = accounts.filter(signup_source='web').annotate(start=F('created_at'), cohort_at=F('created_at')).filter(
             start__gte=since, start__lt=min(until, now))
-        third_gift = third_confirmed_gift('live', OuterRef('user_id'))
-        bought_before_third = customer_purchases().filter(
-            owner_id=OuterRef('user_id'), credited_at__lt=OuterRef('third_at'))
-        gift_accounts = accounts.filter(free_sends_earned_total=0, unlimited_free_sends=False, suspended=False).annotate(
-            third_at=Subquery(third_gift), cohort_at=F('third_at')).exclude(Exists(bought_before_third))
-        new_gifts = gift_accounts.annotate(start=F('third_at')).filter(start__gte=since, start__lt=min(until, now))
+        prepared_limit = options['prepared_gift_limit']
+        if prepared_limit is not None and not 1 <= prepared_limit <= 1_000_000:
+            raise CommandError('Use a prepared gift limit from 1 to 1000000.')
+        gift_limit = 3 if prepared_limit is None else prepared_limit
+        key = 'third_gift' if prepared_limit is None else 'prepared_gift'
+        exhausted = confirmed_gift_at('live', OuterRef('user_id'), gift_limit)
+        bought_before_exhaustion = customer_purchases().filter(
+            owner_id=OuterRef('user_id'), credited_at__lt=OuterRef('exhausted_at'))
+        gift_accounts = accounts.filter(unlimited_free_sends=False, suspended=False)
+        if prepared_limit is None:
+            gift_accounts = gift_accounts.filter(free_sends_earned_total=0)
+        gift_accounts = gift_accounts.annotate(
+            exhausted_at=Subquery(exhausted), cohort_at=F('exhausted_at')).exclude(Exists(bought_before_exhaustion))
+        new_gifts = gift_accounts.annotate(start=F('exhausted_at')).filter(start__gte=since, start__lt=min(until, now))
         already_paid = customer_purchases().filter(owner_id=OuterRef('user_id'), credited_at__lt=since)
-        previous_gifts = gift_accounts.filter(third_at__lt=min(since, now)).exclude(
+        previous_gifts = gift_accounts.filter(exhausted_at__lt=min(since, now)).exclude(
             Exists(already_paid)).annotate(start=Value(since))
         report = {
             'environment': 'live', 'as_of': now.isoformat(),
             'since_inclusive': since.isoformat(), 'until_exclusive': until.isoformat(), 'window_days': days,
             'signup': summarize(signup, now, window, signup_metrics, 'form_errors', 'sent'),
-            'third_gift': summarize(new_gifts, now, window, package_metrics, 'payment_errors', 'purchase_credited'),
-            'third_gift_before_since': summarize(
+            key: summarize(new_gifts, now, window, package_metrics, 'payment_errors', 'purchase_credited'),
+            key + '_before_since': summarize(
                 previous_gifts, now, window, package_metrics, 'payment_errors', 'purchase_credited'),
         }
         self.stdout.write(json.dumps(report, sort_keys=True))

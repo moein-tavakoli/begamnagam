@@ -28,10 +28,10 @@ PACKAGE_EVENTS = {
 EVENTS = {**FORM_EVENTS, **PACKAGE_EVENTS}
 
 
-def third_confirmed_gift(environment, owner_id):
+def confirmed_gift_at(environment, owner_id, gift_limit):
     return Order.objects.filter(owner_id=owner_id, delivery__environment=environment, paid_at__isnull=False,
         is_free=True, is_sponsored=False, free_credit_released_at__isnull=True
-    ).order_by('paid_at', 'pk').values_list('paid_at', flat=True)[2:3]
+    ).order_by('paid_at', 'pk').values_list('paid_at', flat=True)[gift_limit - 1:gift_limit]
 
 
 @api(['POST'], authenticated=True)
@@ -51,10 +51,16 @@ def events(request):
     limited('product-funnel', str(account.pk), 60, 60)
     cohort_at = account.created_at
     if stage in PACKAGE_EVENTS:
-        if (account.suspended or account.unlimited_free_sends or account.free_sends_remaining
+        from .gift_policy import remaining_prepared_gifts
+        from .limits import policy
+
+        limits = policy()
+        gift_limit = limits.prepared_gift_limit if limits.prepared_gifts_only else 3
+        remaining = remaining_prepared_gifts(account, limits) if limits.prepared_gifts_only else account.free_sends_remaining
+        if (not gift_limit or remaining or account.suspended or account.unlimited_free_sends
                 or getattr(account, balance_field(environment))):
             return {'recorded': False, 'eligible': False}
-        cohort_at = next(iter(third_confirmed_gift(environment, account.user_id)), None)
+        cohort_at = next(iter(confirmed_gift_at(environment, account.user_id, gift_limit)), None)
         if cohort_at is None:
             return {'recorded': False, 'eligible': False}
     _, created = ProductFunnelEvent.objects.get_or_create(

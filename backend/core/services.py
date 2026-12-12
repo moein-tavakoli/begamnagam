@@ -245,6 +245,7 @@ def create_order(user, session_key, data, idempotency_key, *, allow_purchase_res
             raise APIError("not_found", "پیش‌نمایش پیدا نشد.", 404)
         purchase = linked_purchase(user, session_key, preview)
         reply_depth = 0
+        private_destination_label = None
         if preview.reply_to_id:
             if phone:
                 raise APIError('server_snapshot_required', 'مقصد پاسخ را سرور از پیام قبلی تعیین می‌کند.', 422)
@@ -256,8 +257,10 @@ def create_order(user, session_key, data, idempotency_key, *, allow_purchase_res
         elif preview.is_shared_destination:
             if phone:
                 raise APIError('server_snapshot_required', 'مقصد این پیام از لینک شخصی انتخاب می‌شود.', 422)
-            from .personal_share import target_phone
-            phone = target_phone(user, preview.personal_share_token, lock=True)
+            from .personal_share import GIFT_DESTINATION_LABEL, destination
+            phone, destination_kind = destination(user, preview.personal_share_token, lock=True)
+            if destination_kind == 'gift':
+                private_destination_label = GIFT_DESTINATION_LABEL
             phone_hash = digest(phone)
         elif not phone:
             if not allow_purchase_resume or not purchase or not purchase.credited_at:
@@ -343,7 +346,7 @@ def create_order(user, session_key, data, idempotency_key, *, allow_purchase_res
             idempotency_key=key,
             payment_method='credit', wallet_refund_consent=False,
             consent_at=now if consent else None, terms_version=preview.terms_version if consent else "",
-            recipient_hash=phone_hash, recipient_cipher=encrypt(phone), recipient_masked=mask(phone),
+            recipient_hash=phone_hash, recipient_cipher=encrypt(phone), recipient_masked=private_destination_label or mask(phone),
             text=preview.text, full_sms=preview.full_sms, category=preview.category, amount_toman=0,
             is_free=preview.is_free, is_sponsored=sponsored, uses_purchased_credit=not preview.is_free,
             payment_mode="free" if preview.is_free else "credit_demo" if settings.DEMO_MODE else "credit_live")

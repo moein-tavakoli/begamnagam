@@ -13,14 +13,18 @@ from .services import APIError, api, limited, recipient_unavailable
 CONSENT_VERSION = 'invitations-v1'
 ACTIVE = ['pending', 'submitting', 'unknown', 'accepted']
 INVITE_BODY = 'یکی از آشناهایت به بگم نگم دعوتت کرده. با ثبت‌نام ۳ ارسال رایگان داری:'
+PREPARED_INVITE_BODY = 'یکی از آشناهایت به بگم نگم دعوتت کرده. پیام‌های آماده:'
 
 
-def compose(token, *, origin=None, root_path=None, invite_code=''):
+def compose(token, *, origin=None, root_path=None, invite_code='', prepared=None):
+    from .limits import policy
     from .sms import SMS_INTRO, recipient_sms_url, sms_origin
     origin = origin or sms_origin()
     landing = recipient_sms_url(origin, invite_code, root_path=root_path) if invite_code else origin
     stop = recipient_sms_url(origin, token, root_path=root_path)
-    text = f'{SMS_INTRO}\n{INVITE_BODY}\n{landing}\nلغو: {stop}'
+    restricted = policy().prepared_gifts_only if prepared is None else prepared
+    invitation_body = PREPARED_INVITE_BODY if restricted else INVITE_BODY
+    text = f'{SMS_INTRO}\n{invitation_body}\n{landing}\nلغو: {stop}'
     if len(text.encode('utf-16-le'))//2 > 201:
         raise APIError('invitation_unavailable', 'ثبت دعوت فعلاً ممکن نیست.', 503)
     return text

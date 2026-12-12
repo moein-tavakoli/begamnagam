@@ -93,6 +93,16 @@ class ProductFunnelEventsTests(TestCase):
         self.assertEqual(list(m.ProductFunnelEvent.objects.order_by('cohort_at').values_list('cohort_at', flat=True)),
             [now - timedelta(minutes=3), now - timedelta(minutes=1)])
 
+    @override_settings(PREPARED_GIFTS_DEFAULT=True)
+    def test_prepared_gift_cohort_starts_at_first_confirmation_even_with_legacy_balance(self):
+        order = gift_order(self.user, None, environment='demo')
+        self.assertFalse(self.send('offer_seen', 'preview_open').json()['recorded'])
+        confirmed = timezone.now()
+        m.Order.objects.filter(pk=order.pk).update(paid_at=confirmed)
+        self.assertTrue(self.send('offer_seen', 'preview_open').json()['recorded'])
+        self.assertEqual(m.ProductFunnelEvent.objects.get().cohort_at, confirmed)
+        self.assertEqual(m.Account.objects.get(pk=self.account.pk).free_sends_remaining, 3)
+
     def test_retention_and_completed_account_deletion_prune_only_eligible_events(self):
         now = timezone.now()
         self.assertTrue(self.send('form_opened').json()['recorded'])
@@ -197,6 +207,28 @@ class ProductFunnelReportTests(TestCase):
         self.assertEqual(gift['accounts'], 1)
         self.assertEqual(gift['checkout_started'], 0)
         self.assertEqual(gift['purchase_credited'], 1)
+
+    def test_prepared_gift_report_includes_first_gift_and_ignores_purchases_for_others(self):
+        confirmed = self.since + timedelta(hours=1)
+        gift_order(self.user, confirmed)
+        event = m.ProductFunnelEvent.objects.create(account=self.account, environment='live', stage='offer_seen',
+                                                   detail='preview_open', cohort_at=confirmed)
+        m.ProductFunnelEvent.objects.filter(pk=event.pk).update(created_at=confirmed + timedelta(hours=1))
+        package = m.MessagePackage.objects.filter(active=True, gift_only=True).first()
+        purchase = m.CreditPurchase.objects.create(owner=self.user, package=package, idempotency_key=uuid.uuid4(),
+            package_name=package.name, message_count=package.message_count, amount_toman=package.price_toman,
+            environment='live', credited_at=confirmed + timedelta(hours=2))
+        m.CreditPurchase.objects.filter(pk=purchase.pk).update(created_at=confirmed + timedelta(hours=1))
+        m.PackageGift.objects.create(purchase=purchase, recipient_hash='target', sender_hash=self.account.phone_hash)
+        output = io.StringIO()
+        with patch('django.utils.timezone.now', return_value=self.since + timedelta(days=3)):
+            call_command('product_funnel_report', since=self.since.isoformat(),
+                until=(self.since + timedelta(days=1)).isoformat(), window_days=1, prepared_gift_limit=1, stdout=output)
+        gift = json.loads(output.getvalue())['prepared_gift']
+        self.assertEqual(gift['accounts'], 1)
+        self.assertEqual(gift['offer_seen'], 1)
+        self.assertEqual(gift['checkout_started'], 0)
+        self.assertEqual(gift['purchase_credited'], 0)
 
     def test_partially_observed_signup_is_excluded_from_conversion_denominator(self):
         output = io.StringIO()

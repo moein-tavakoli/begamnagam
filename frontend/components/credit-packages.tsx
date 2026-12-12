@@ -20,6 +20,11 @@ import styles from './credit-shop.module.css';
 const fa = new Intl.NumberFormat('fa-IR');
 const statuses: Record<string,string> = { credited:'بسته‌ات فعال شد', wallet_returned:'مبلغ به کیف پول برگشت؛ بسته فعال نشد', awaiting_transfer:'درخواست آماده است؛ پرداخت و ارسال رسید', awaiting_review:'رسیدت در انتظار بررسی ادمین است', rejected:'این رسید تأیید نشد', cancelled:'درخواست لغو شد', unknown:'نتیجه هنوز مشخص نیست؛ دوباره پرداخت نکن', pending:'در انتظار تأیید پرداخت', created:'درخواست خرید ثبت شد', verified:'در حال تکمیل اعتبار', failed:'پرداخت تأیید نشد؛ اعتباری اضافه نشده' };
 
+function purchaseLabel(item: CreditPurchase) {
+  if (item.gift?.status === 'ready') return 'پرداخت هدیه ثبت شد';
+  return statuses[item.status] || 'در حال بررسی';
+}
+
 export function CreditPackages({ inline = false, previewId, preservePreview = false, packageId = null }: {
   inline?: boolean; previewId?: string; preservePreview?: boolean; packageId?: number | null;
 }) {
@@ -172,7 +177,7 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
         }}>ادامهٔ خرید بدون این پیام</button>
       </div>}
       {uncertain && <div className={styles.notice}>نتیجهٔ درخواست قبلی مشخص نیست. ابتدا وضعیت را بررسی کن؛ برای تکرار همان درخواست، بسته و روش را تغییر نده.<button className="text-button" type="button" disabled={busy} onClick={()=>void load()}>بررسی خریدهای من</button></div>}
-      {pending.filter(item=>item.id!==purchase?.id).map(item=><div className={styles.notice} key={item.id}><p>{item.name} · {statuses[item.status]}</p>
+      {pending.filter(item=>item.id!==purchase?.id).map(item=><div className={styles.notice} key={item.id}><p>{item.name} · {purchaseLabel(item)}</p>
         {item.payment_method==='card' ? <button className="button ghost" disabled={busy} type="button" onClick={()=>setPurchase(item)}>مشاهده و پیگیری</button>
           : <Link className="button ghost" href={paymentReceiptHref({ kind:'purchase', id:item.id })} prefetch={false}>پیگیری همین پرداخت</Link>}
       </div>)}
@@ -181,6 +186,7 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
         {!!packageId && <p>این بسته در دسترس نیست.</p>}
         <Link href={pricingHref} prefetch={false} className={`button primary ${styles.paymentButton}`}>مشاهدهٔ بسته‌ها و تعرفه‌ها <Icon name="arrow" size={18}/></Link>
         {!data.authenticated && <AuthGate purpose="برای دیدن اعتبار و خریدهای قبلی، شمارهٔ خودت را تأیید کن."/>}
+        {data.authenticated && <Link className="button ghost" href="/gifts" prefetch={false}>هدیهٔ پیام</Link>}
       </section>}
       {selectedPackage && !pending.length && <section className={styles.panel}>
         <ConversionExposure surface="credits"/>
@@ -220,7 +226,7 @@ function CreditCheckout({ packageId }: { packageId: number | null }) {
     {!packageId && <aside className={styles.stack}>
       {data?.authenticated && <section className={styles.balance}><h2>موجودی پیام‌های تو</h2><div className={styles.balances}><p>{data.prepared_gifts_only ? 'هدیهٔ پیام آماده' : 'ارسال رایگان'}<strong>{data.unlimited_free_sends ? "نامحدود" : fa.format(data.prepared_gifts_remaining ?? data.free_sends_remaining ?? 0)}</strong></p><p>اعتبار بسته<strong>{fa.format(data.purchased_sends_remaining??0)}</strong></p></div></section>}
       {purchases.length>0 && <details className={styles.history} data-private-snapshot><summary>خریدهای اخیر من</summary>{purchases.slice(0,12).map(item=>{
-        const label = <>{item.name} · {fa.format(item.message_count)} پیام<span>{statuses[item.status]||'در حال بررسی'} · {toman(item.amount_toman)}</span></>;
+        const label = <>{item.name} · {fa.format(item.message_count)} پیام<span>{purchaseLabel(item)} · {toman(item.amount_toman)}</span></>;
         return item.payment_method==='card' ? <button type="button" disabled={busy} key={item.id} onClick={()=>setPurchase(item)}>{label}</button>
           : <Link key={item.id} href={paymentReceiptHref({ kind:'purchase', id:item.id })} prefetch={false}>{label}</Link>;
       })}</details>}
@@ -238,7 +244,7 @@ function PurchaseResult({purchase,demo,busy,onUpdate}:{purchase:CreditPurchase;d
   async function copy(value:string,label:string){try{await navigator.clipboard.writeText(value);setCopied(label+' کپی شد.');}catch{setCopied('کپی خودکار انجام نشد؛ متن نمایش‌داده‌شده را انتخاب و کپی کن.');}}
   async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=new FormData(event.currentTarget);await onUpdate(purchase,'/receipt',{receipt_sent:form.get('receipt_sent')==='on',reference:String(form.get('reference')||'')});}
   return <section className={`${styles.status} ${purchase.status==='credited'?styles.success:''}`} data-private-snapshot aria-label="وضعیت خرید" role="status" ref={resultRef} tabIndex={-1}>
-    <h2><Icon name={purchase.status==='credited'?'check':'clock'} size={22}/>{statuses[purchase.status]||'خرید نیازمند بررسی است'}</h2>
+    <h2><Icon name={purchase.status==='credited'?'check':'clock'} size={22}/>{purchaseLabel(purchase)}</h2>
     <p>{purchase.name} · {fa.format(purchase.message_count)} پیام · <strong>{toman(purchase.amount_toman)}</strong></p>
     <p className={styles.muted}>شناسهٔ خرید: <bdi>{purchase.id}</bdi></p>
     {demo && <p className={styles.notice}>این خرید آزمایشی است؛ هیچ وجهی منتقل نمی‌شود و اعتبار آن فقط در محیط آزمایشی است.</p>}

@@ -39,7 +39,7 @@ def assignment(account, payment_options=None):
     purchases = CreditPurchase.objects.filter(owner_id=account.user_id, environment=environment)
     if purchases.filter(credited_at__isnull=False).exists() or has_open_checkout(account.user_id):
         return result
-    packages = MessagePackage.objects.filter(active=True)
+    packages = MessagePackage.objects.filter(active=True, gift_only=False)
     if key == 'price':
         if (not packages.filter(message_count=9, price_toman=30000).exists()
                 or packages.filter(message_count=8, price_toman=25000).exists()
@@ -64,12 +64,16 @@ def catalog(experiment):
     if experiment['key'] == 'price' and experiment['variant'] == 'treatment':
         available |= Q(price_experiment_only=True)
     return [dict(package_data(p), active=True, experiment_only=True) if p.price_experiment_only else package_data(p)
-            for p in MessagePackage.objects.filter(available)]
+            for p in MessagePackage.objects.filter(available, gift_only=False)]
 
 
-def checkout_package(package_id, account):
+def checkout_package(package_id, account, *, for_gift=False):
     package = MessagePackage.objects.select_for_update().filter(pk=package_id).first()
     if not package:
+        return None
+    if for_gift:
+        return package if package.active and not package.price_experiment_only else None
+    if package.gift_only:
         return None
     if package.price_experiment_only:
         if settings.CONVERSION_EXPERIMENT != 'price' or assignment(account)['variant'] != 'treatment':

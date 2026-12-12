@@ -10,7 +10,7 @@ import { Composer } from "./composer";
 import { ErrorBox, ServiceState } from "./feedback";
 import styles from "./personal-share.module.css";
 
-type Selection = { token: string; maskedPhone?: string; error?: string };
+type Selection = { token: string; maskedPhone?: string; kind?: 'gift'; error?: string };
 
 export function SharedMessage() {
   const { data } = useApp();
@@ -32,10 +32,10 @@ export function SharedMessage() {
   useEffect(() => {
     if (!data?.authenticated || !token) return;
     const controller = new AbortController();
-    void api<{ recipient_masked: string }>("/personal-share/resolve", {
+    void api<{ recipient_masked: string; kind?: 'gift' }>("/personal-share/resolve", {
       method: "POST", body: { share_token: token }, signal: controller.signal,
     }).then(result => {
-      if (!controller.signal.aborted) setSelection({ token, maskedPhone: result.recipient_masked });
+      if (!controller.signal.aborted) setSelection({ token, maskedPhone: result.recipient_masked, kind: result.kind });
     }).catch(err => {
       if (!controller.signal.aborted) setSelection({ token, error: errorMessage(err) });
     });
@@ -44,8 +44,8 @@ export function SharedMessage() {
 
   const chosen = token && selection?.token === token ? selection : null;
   if (data?.authenticated && chosen?.maskedPhone) {
-    return <Composer key={chosen.token} sharedRecipient={{ token: chosen.token, maskedPhone: chosen.maskedPhone }}
-      onExit={() => router.push("/")} />;
+    return <Composer key={chosen.token} sharedRecipient={{ token: chosen.token, maskedPhone: chosen.maskedPhone, kind: chosen.kind }}
+      onExit={() => router.push(chosen.kind === 'gift' ? '/gifts' : '/')} />;
   }
 
   return (

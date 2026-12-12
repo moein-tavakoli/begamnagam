@@ -7,6 +7,11 @@ from django.utils import timezone
 from .fields import EncryptedTextField
 
 
+def invitation_local_id():
+    import secrets
+    return secrets.randbelow(2**63-1)+1
+
+
 class MonitoringAccessSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     ips = models.JSONField(default=list)
@@ -420,6 +425,7 @@ class ModerationAudit(models.Model):
 
 class MessagePackage(models.Model):
     price_experiment_only = models.BooleanField(default=False, db_default=False, editable=False)
+    gift_only = models.BooleanField('فقط برای خرید هدیه', default=False, db_default=False)
     name = models.CharField('نام بسته', max_length=80)
     message_count = models.PositiveIntegerField('تعداد پیام', validators=[MinValueValidator(1), MaxValueValidator(1000000)])
     price_toman = models.PositiveIntegerField('قیمت بسته (تومان)', validators=[MinValueValidator(1), MaxValueValidator(2147483647)])
@@ -499,6 +505,26 @@ class CreditPurchase(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['owner', 'idempotency_key'], name='unique_credit_purchase_key'),
             models.CheckConstraint(condition=models.Q(message_count__gte=1, amount_toman__gte=1, environment__in=['demo', 'sandbox', 'live']), name='valid_credit_purchase')]
+
+
+class PackageGift(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    purchase = models.OneToOneField(CreditPurchase, on_delete=models.PROTECT, related_name='gift')
+    recipient_hash = models.CharField(max_length=64, db_index=True)
+    recipient_phone = EncryptedTextField(blank=True)
+    sender_name = EncryptedTextField(blank=True)
+    sender_hash = models.CharField(max_length=64)
+    allow_reply = models.BooleanField(default=False)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    notice_status = models.CharField(max_length=16, default='waiting', db_index=True)
+    notice_local_id = models.BigIntegerField(default=invitation_local_id, unique=True, editable=False)
+    notice_available_at = models.DateTimeField(default=timezone.now)
+    notice_claimed_at = models.DateTimeField(null=True)
+    notice_checked_at = models.DateTimeField(null=True)
+    notice_reference = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        default_permissions = ()
 
 
 class CreditEntry(models.Model):
@@ -697,11 +723,6 @@ class Invitation(models.Model):
         indexes = [models.Index(fields=['inviter', '-created_at'])]
 
 
-def invitation_local_id():
-    import secrets
-    return secrets.randbelow(2**63-1)+1
-
-
 class InvitationSend(models.Model):
     """Durable outbox and delivery record; an uncertain submission is never resent."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -792,6 +813,8 @@ class SiteLimits(models.Model):
         help_text='در این حالت ارسال متن شخصی به اعتبار بسته نیاز دارد.')
     prepared_gift_limit = models.PositiveIntegerField('سقف هدیهٔ پیام‌های آماده برای هر حساب', default=1, db_default=1,
         validators=[MaxValueValidator(1000000)], help_text='سقف مجموع قالب‌های آماده در حالت بالا؛ صفر یعنی بدون هدیه.')
+    package_gifts_enabled = models.BooleanField('خرید بسته برای دیگران', default=False, db_default=False,
+        help_text='خرید جدید را فعال می‌کند. بسته‌های قبلاً خریداری‌شده همچنان قابل پذیرش هستند.')
     price_toman = models.PositiveIntegerField("مبلغ هر ارسال غیرهدیه (تومان)", default=2000,
         validators=[MinValueValidator(1), MaxValueValidator(2147483647)],
         help_text="عدد صحیح و مثبت به تومان؛ برای پیش‌نمایش‌های جدید. ارسال‌های هدیه رایگان‌اند و تغییر مبلغ، پرداخت پولی را فعال نمی‌کند.")
@@ -846,6 +869,8 @@ class SiteLimits(models.Model):
         errors = {}
         if self.gateway_enabled and not self.wallet_enabled:
             errors['gateway_enabled'] = 'برای برگشت هزینه به کیف پول، ابتدا کیف پول را فعال کنید.'
+        if self.package_gifts_enabled and (not self.prepared_gifts_only or self.prepared_gift_limit != 1):
+            errors['package_gifts_enabled'] = 'برای این حالت، هدیهٔ پیام آماده را با سقف یک ارسال فعال کنید.'
         for name in ("otp_validity_seconds", "otp_max_attempts", "preview_validity_seconds"):
             if getattr(self, name) < 1:
                 errors[name] = "اعتبار کد و پیش‌نمایش و تعداد تلاش ورود باید مثبت بمانند."

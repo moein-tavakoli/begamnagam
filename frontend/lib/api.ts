@@ -76,9 +76,10 @@ export type Order = {
   delivery_status?: string;
   status_reason?: { code: string; message: string } | null;
 };
-export type MessagePackage = { experiment_only?: boolean; id: number; name: string; message_count: number; price_toman: number; active: boolean; sort_order: number; revision: number };
+export type MessagePackage = { experiment_only?: boolean; gift_only?: boolean; id: number; name: string; message_count: number; price_toman: number; active: boolean; sort_order: number; revision: number };
 export type ReceiptChannel = { name: string; label: string; url: string };
 export type CreditPurchase = { id: string; package_id: number; name: string; message_count: number; amount_toman: number; environment: string; status: string; payment_method?: string; redirect_url?: string | null; created_at: string;
+  gift?: { id: string; status: 'unpaid' | 'ready' };
   resume_status?: 'ready' | 'unavailable' | null;
   resume_preview_id?: string | null;
   manual_payment_id?: string; card?: { number: string; holder: string; bank_name?: string }; receipt_channels?: ReceiptChannel[]; receipt_submitted_at?: string | null; review_note?: string };

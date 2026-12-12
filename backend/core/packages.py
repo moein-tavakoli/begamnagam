@@ -20,7 +20,8 @@ PACKAGE_FIELDS = ('name', 'message_count', 'price_toman', 'active', 'sort_order'
 
 
 def package_data(package):
-    return {'id': package.pk, **{key: getattr(package, key) for key in PACKAGE_FIELDS}, 'revision': package.revision}
+    return {'id': package.pk, **{key: getattr(package, key) for key in PACKAGE_FIELDS},
+            'gift_only': package.gift_only, 'revision': package.revision}
 
 
 def balance_field(environment=None):
@@ -46,10 +47,10 @@ def save_package(actor, data, package_id=None):
         raise APIError('invalid_input', 'اطلاعات بسته معتبر نیست.', 422)
     reason = validate_reason(data.get('reason'))
     values, revision = data.get('values'), data.get('revision')
-    if not isinstance(values, dict) or set(values) != set(PACKAGE_FIELDS) or type(revision) is not int:
+    if not isinstance(values, dict) or set(values) - {'gift_only'} != set(PACKAGE_FIELDS) or type(revision) is not int:
         raise APIError('invalid_input', 'همهٔ مشخصات بسته و نسخهٔ فعلی را وارد کن.', 422)
     for key, value in values.items():
-        expected = str if key == 'name' else bool if key == 'active' else int
+        expected = str if key == 'name' else bool if key in {'active', 'gift_only'} else int
         if type(value) is not expected:
             raise APIError('invalid_input', 'نوع مقادیر بسته معتبر نیست.', 422)
     if package_id is None:
@@ -85,6 +86,10 @@ def purchase_data(purchase, *, session_key=None):
         'credited_at': purchase.credited_at.isoformat() if purchase.credited_at else None,
         'payment_reference': attempt.provider_reference if attempt and attempt.status == 'verified' else None,
         'redirect_url': attempt.redirect_url if attempt and attempt.status == 'pending' else None}
+    from .package_gifts import gift_data
+    gift = getattr(purchase, 'gift', None)
+    if gift:
+        result['gift'] = gift_data(gift)
     from .manual_payments import channels
     result['receipt_channels'] = channels()
     if purchase.payment_method == 'card':
@@ -104,7 +109,9 @@ def purchase_data(purchase, *, session_key=None):
     return result
 
 
-def begin_purchase(user, data, key, *, session_key=None):
+def begin_purchase(user, data, key, *, session_key=None, gift_target=None):
+    from . import package_gifts
+
     allowed = {'package_id', 'package_revision', 'payment_method', 'wallet_consent', 'wallet_terms_version'}
     if session_key:
         allowed.add('resume_preview_id')
@@ -128,7 +135,7 @@ def begin_purchase(user, data, key, *, session_key=None):
         previous = CreditPurchase.objects.filter(owner=user, idempotency_key=key).first()
         if previous:
             if (previous.package_id != data['package_id'] or previous.payment_method != method
-                    or previous.resume_reference_digest != reference_digest
+                    or previous.resume_reference_digest != reference_digest or not package_gifts.matches(previous, gift_target)
                     or (previous.environment == 'live') != (not settings.DEMO_MODE)):
                 raise APIError('idempotency_conflict', 'کلید خرید برای بستهٔ دیگری ثبت شده.', 409)
             return purchase_data(previous, session_key=session_key)
@@ -138,6 +145,8 @@ def begin_purchase(user, data, key, *, session_key=None):
                 return purchase_data(existing, session_key=session_key)
         if not checkout_enabled():
             raise APIError('payment_disabled', 'خرید بسته فعلاً فعال نیست.', 409)
+        if gift_target:
+            package_gifts.check_checkout(account, gift_target)
         from .payment_options import options, WALLET_TERMS_VERSION
         available = options()
         demo = settings.DEMO_MODE and settings.PAYMENT_BACKEND == 'demo' and method == 'gateway'
@@ -152,7 +161,7 @@ def begin_purchase(user, data, key, *, session_key=None):
         if has_open_checkout(user):
             raise APIError('payment_reconciliation', 'یک پرداخت باز داری؛ وضعیتش را در صفحهٔ خرید بسته بررسی کن.', 409)
         from .conversion_experiments import checkout_package
-        package = checkout_package(data['package_id'], account)
+        package = checkout_package(data['package_id'], account, for_gift=bool(gift_target))
         if not package or package.revision != data['package_revision']:
             raise APIError('package_changed', 'این بسته تغییر کرده یا غیرفعال شده؛ بسته‌ها را تازه‌سازی کن.', 409)
         environment = credit_environment() if method == 'wallet' else 'demo' if demo else settings.PROVIDER_ENVIRONMENT
@@ -164,15 +173,15 @@ def begin_purchase(user, data, key, *, session_key=None):
             from_measured_text_trial=purchase_resume.is_measured_trial(user, preview_id, environment),
             payment_method=method, wallet_refund_consent=accepted, wallet_terms_version=WALLET_TERMS_VERSION if accepted else '',
             package_name=package.name, message_count=package.message_count, amount_toman=package.price_toman, environment=environment)
+        gift = package_gifts.attach(purchase, account, gift_target) if gift_target else None
         if method == 'wallet':
             from .wallet import movement
             account = Account.objects.select_for_update().get(pk=account.pk)
             field = balance_field(environment)
-            if getattr(account, field) + purchase.message_count > 2147483647:
+            if not gift and getattr(account, field) + purchase.message_count > 2147483647:
                 raise APIError('credit_capacity', 'ماندهٔ اعتبار نیازمند بررسی است.', 409)
             movement(account, 'package_debit', purchase.amount_toman, environment, purchase=purchase)
-            CreditEntry.objects.create(account=account, purchase=purchase, kind='purchase', units=purchase.message_count, environment=environment)
-            Account.objects.filter(pk=account.pk).update(**{field: F(field)+purchase.message_count})
+            apply_units(purchase, account, gift)
             purchase.credited_at = timezone.now()
             purchase.save(update_fields=['credited_at'])
             return purchase_data(purchase, session_key=session_key)
@@ -206,7 +215,8 @@ def _apply_verified(purchase, attempt, reference, *, require_credit=False):
         raise APIError('payment_mismatch', 'پرداخت نیاز به تطبیق دارد.', 409)
     account = Account.objects.select_for_update().get(user_id=purchase.owner_id)
     field = balance_field(purchase.environment)
-    unavailable = account.suspended or account.deletion_requested_at or getattr(account, field) + purchase.message_count > 2147483647
+    gift = getattr(purchase, 'gift', None)
+    unavailable = account.suspended or account.deletion_requested_at or (not gift and getattr(account, field) + purchase.message_count > 2147483647)
     if unavailable and (require_credit or not attempt.return_to_wallet):
         raise APIError('credit_limit', 'موجودی حساب نیاز به بررسی دارد.', 409)
     attempt.status, attempt.provider_reference = 'verified', reference
@@ -218,10 +228,19 @@ def _apply_verified(purchase, attempt, reference, *, require_credit=False):
         from .provider_services import request_refund
         request_refund(attempt, 'package_unavailable')
         return
-    CreditEntry.objects.create(account=account, purchase=purchase, kind='purchase', units=purchase.message_count, environment=purchase.environment)
-    Account.objects.filter(pk=account.pk).update(**{field: F(field) + purchase.message_count})
+    apply_units(purchase, account, gift)
     purchase.credited_at = timezone.now()
     purchase.save(update_fields=['credited_at'])
+
+
+def apply_units(purchase, account, gift):
+    if gift:
+        from .package_gifts import fund
+        fund(gift)
+        return
+    field = balance_field(purchase.environment)
+    CreditEntry.objects.create(account=account, purchase=purchase, kind='purchase', units=purchase.message_count, environment=purchase.environment)
+    Account.objects.filter(pk=account.pk).update(**{field: F(field) + purchase.message_count})
 
 
 def verify_purchase(attempt_id):

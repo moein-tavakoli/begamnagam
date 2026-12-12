@@ -9,6 +9,20 @@ Historical release reports below contain deployment evidence and limitations.
 
 ## Unreleased
 
+## 3.21.0 — 2026-12-12 — Gift a message package
+
+- Add a three-message gift package for 15,000 toman. After verified payment,
+  queue a recipient notification when live gift SMS is configured. Add the
+  credits only when the verified recipient accepts the gift. Allow an optional
+  reply without exposing the buyer's phone number.
+- Set the free gift allowance to one prepared message per account on upgrade.
+  Measure purchase offers after the configured prepared-gift allowance ends.
+  Keep purchase and live gift SMS activation explicit.
+  [Purchase, acceptance and gift policy](docs/message-packages.fa.md)
+- Verified local PostgreSQL gift and funnel paths, frontend tests, TypeScript,
+  a production build, desktop and mobile browser flows, and checkout and acceptance
+  through the isolated demo stack.
+
 ## 3.20.0 — 2026-12-09 — Restrict gifts to prepared messages
 
 - Add an optional site policy to reserve gifts for unchanged catalog examples

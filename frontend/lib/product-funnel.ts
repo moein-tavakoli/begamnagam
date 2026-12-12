@@ -72,10 +72,13 @@ export function exhaustedFunnelSession(data: {
   session_identity?: string;
   unlimited_free_sends?: boolean;
   free_sends_remaining?: number;
+  prepared_gifts_only?: boolean;
+  prepared_gifts_remaining?: number;
   purchased_sends_remaining?: number;
 } | null): string | undefined {
+  const remaining = data?.prepared_gifts_only ? data.prepared_gifts_remaining : data?.free_sends_remaining;
   if (data?.authenticated && !data.unlimited_free_sends &&
-      data.free_sends_remaining === 0 && data.purchased_sends_remaining === 0) {
+      remaining === 0 && data.purchased_sends_remaining === 0) {
     return data.session_identity;
   }
 }

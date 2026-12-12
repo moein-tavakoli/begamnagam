@@ -72,7 +72,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
   onExit?: () => void;
   replyToken?: string;
   onReplyUnavailable?: (message: string) => void;
-  sharedRecipient?: { token: string; maskedPhone: string };
+  sharedRecipient?: { token: string; maskedPhone: string; kind?: 'gift' };
 }) {
   const { data, reload } = useApp();
   const funnelSession = data?.authenticated ? data.session_identity : undefined;
@@ -425,7 +425,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
       <div className="compose-layout">
         <div className="compose-panel">
           <div className="panel-top">
-            <span>{isReply ? "پاسخ ناشناس" : isShared ? "پیام به صاحب لینک شخصی" : "یک پیام، یک فرصت برای حال بهتر"}</span>
+            <span>{isReply ? "پاسخ ناشناس" : sharedRecipient?.kind === 'gift' ? 'پیام به فرستندهٔ هدیه' : isShared ? "پیام به صاحب لینک شخصی" : "یک پیام، یک فرصت برای حال بهتر"}</span>
             <span className="step-count">
               {new Intl.NumberFormat("fa-IR").format(activeStep + 1)} از ۲
             </span>
@@ -546,7 +546,7 @@ export function Composer({ active = true, focusOnActivate = false, onExit, reply
                 {isReply ? "مقصد همان گیرندهٔ پاسخ است." : isShared ? "مقصد همان صاحب لینک شخصی است." :
                   <>گیرندهٔ همین پیام <bdi dir="ltr">{trialRecipient ?? initialPreview.recipient_masked}</bdi></>}
                 {" "}پیش از ارسال، متن و گیرنده را بررسی کن.
-              </p> : sharedRecipient ? <div className="shared-destination">
+              </p> : sharedRecipient?.kind === 'gift' ? <p className="shared-destination" role="note">گیرندهٔ همین پیام فرستندهٔ هدیه است.</p> : sharedRecipient ? <div className="shared-destination">
                 <label htmlFor="quote-recipient">شمارهٔ مقصد</label>
                 <input id="quote-recipient" className="phone-number-input" dir="ltr" type="text" readOnly
                   autoComplete="off" value={sharedRecipient.maskedPhone} aria-describedby="shared-destination-help" />

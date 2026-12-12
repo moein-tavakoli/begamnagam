@@ -26,6 +26,7 @@ type ReceiptData = {
   financial_status?: string;
   paid_at?: string | null;
   redirect_url?: string | null;
+  gift?: { status: 'unpaid' | 'ready' | 'accepted' };
 };
 
 const destinations = {
@@ -131,7 +132,10 @@ function ReceiptDetails({ target: { kind, id }, demo }: { target: ReceiptTarget;
         {receipt ? titles[outcome] : error ? 'رسید در دسترس نیست' : 'در حال دریافت رسید'}</h2>
       {receipt && <>
         {outcome === 'pending' && <p>هنوز نتیجهٔ نهایی ثبت نشده است. اگر وجه از حسابت کم شده، دوباره پرداخت نکن و وضعیت همین پرداخت را بررسی کن.</p>}
-        {outcome === 'success' && kind !== 'order' && <p>{kind === 'purchase' ? 'اعتبار بسته به حسابت اضافه شد.' : 'مبلغ به موجودی کیف پولت اضافه شد.'}</p>}
+        {outcome === 'success' && kind !== 'order' && <p>{receipt.gift
+          ? 'پرداخت هدیه ثبت شد.'
+          : kind === 'purchase' ? 'اعتبار بسته به حسابت اضافه شد.' : 'مبلغ به موجودی کیف پولت اضافه شد.'}</p>}
+        {receipt.gift && <Link href="/gifts" prefetch={false}>هدیه‌های من</Link>}
         {outcome === 'failure' && <p>اعتباری ثبت نشده است. اگر وجه از حسابت کم شده، شناسهٔ زیر را برای پیگیری به پشتیبانی بده.</p>}
         {outcome === 'returned' && status === 'wallet_returned' && <p>مبلغ به کیف پولت برگشته است.</p>}
         {demo && <p className={styles.notice}>رسید آزمایشی است.</p>}

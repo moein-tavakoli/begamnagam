@@ -64,6 +64,7 @@ export function Profile() {
               <Link href="/credits" prefetch={false}><Icon name="receipt" size={21} /><span>خرید بستهٔ پیام<small>بسته‌های فعال و اعتبار حساب</small></span><Icon name="arrow" size={18} /></Link>
               <Link href="/history" prefetch={false}><Icon name="receipt" size={21} /><span>پیام‌های من<small>سابقه و وضعیت ارسال‌ها</small></span><Icon name="arrow" size={18} /></Link>
               <Link href="/invitations" prefetch={false}><Icon name="heart" size={21} /><span>دعوت دوستان<small>دعوت‌ها و پاداش‌ها</small></span><Icon name="arrow" size={18} /></Link>
+              <Link href="/gifts" prefetch={false}><Icon name="sparkle" size={21} /><span>هدیهٔ پیام<small>خرید و پذیرش هدیه</small></span><Icon name="arrow" size={18} /></Link>
               <Link href="/preferences" prefetch={false}><Icon name="shield" size={21} /><span>مدیریت دریافت پیام<small>تنظیم دریافت و اطلاعات حساب</small></span><Icon name="arrow" size={18} /></Link>
             </nav>
             <ErrorBox message={error} />

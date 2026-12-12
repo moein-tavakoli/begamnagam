@@ -124,7 +124,9 @@ def _new_purchase(user, package, key, config, consent, *, preview_id=None, refer
     return purchase
 
 
-def begin_purchase(user, data, key, *, session_key=None):
+def begin_purchase(user, data, key, *, session_key=None, gift_target=None):
+    from . import package_gifts
+
     allowed = {'package_id','package_revision','payment_method','wallet_consent','wallet_terms_version'}
     if session_key:
         allowed.add('resume_preview_id')
@@ -144,7 +146,8 @@ def begin_purchase(user, data, key, *, session_key=None):
         previous = CreditPurchase.objects.filter(owner=user,idempotency_key=key).first()
         if previous:
             if (previous.payment_method != 'card' or previous.package_id != data['package_id']
-                    or previous.environment != credit_environment() or previous.resume_reference_digest != reference_digest):
+                    or previous.environment != credit_environment() or previous.resume_reference_digest != reference_digest
+                    or not package_gifts.matches(previous, gift_target)):
                 raise APIError('idempotency_conflict','کلید خرید برای درخواست دیگری ثبت شده.',409)
             return previous
         if preview_id:
@@ -153,14 +156,19 @@ def begin_purchase(user, data, key, *, session_key=None):
                 return existing
         config = ManualPaymentSettings.objects.select_for_update().filter(pk=1).first()
         if config is None or not available(config):raise APIError('payment_disabled','کارت‌به‌کارت فعلاً آمادهٔ پرداخت نیست.',409)
+        if gift_target:
+            package_gifts.check_checkout(account, gift_target)
         limited('credit-purchases',str(user.pk),5,60)
         from .wallet import has_open_checkout
         if has_open_checkout(user):raise APIError('payment_reconciliation','یک پرداخت باز داری؛ ابتدا همان درخواست را بررسی کن.',409)
         from .conversion_experiments import checkout_package
-        package = checkout_package(data['package_id'], account)
+        package = checkout_package(data['package_id'], account, for_gift=bool(gift_target))
         if not package or package.revision!=data['package_revision']:
             raise APIError('package_changed','بسته تغییر کرده؛ فهرست را تازه‌سازی کن.',409)
-        return _new_purchase(user, package, key, config, True, preview_id=preview_id, reference_digest=reference_digest)
+        purchase = _new_purchase(user, package, key, config, True, preview_id=preview_id, reference_digest=reference_digest)
+        if gift_target:
+            package_gifts.attach(purchase, account, gift_target)
+        return purchase
 
 
 @transaction.atomic
@@ -273,7 +281,7 @@ def grant_package(actor, data, key):
                 raise APIError('manual_payment_not_ready',environment_problem() or 'تنظیمات کارت مقصد و پشتیبانی را کامل کن.',409)
             from .wallet import has_open_checkout
             if has_open_checkout(user):raise APIError('payment_reconciliation','کاربر پرداخت باز دارد؛ همان درخواست را بررسی کن.',409)
-            package=MessagePackage.objects.select_for_update().filter(pk=data['package_id'],active=True).first()
+            package=MessagePackage.objects.select_for_update().filter(pk=data['package_id'],active=True,gift_only=False).first()
             if not package or package.revision!=data['package_revision']:
                 raise APIError('package_changed','بسته تغییر کرده یا غیرفعال است.',409)
             purchase=_new_purchase(user,package,key,config,False)

@@ -10,6 +10,7 @@ from core import staff_management
 from core import ai_management
 from core import wallet_views
 from core import package_views
+from core import package_gifts
 from core import example_views
 from core import kavenegar_settings, sms_template_settings, zibal_settings
 from core import manual_payment_views, support_views, provider_balances
@@ -62,6 +63,8 @@ urlpatterns = [
     path('api/v1/manage/packages', package_views.packages),
     path('api/v1/manage/packages/<int:package_id>', package_views.package_update),
     path('api/v1/credit-purchases', package_views.purchases),
+    path('api/v1/package-gifts', package_gifts.gifts),
+    path('api/v1/package-gifts/<uuid:gift_id>/accept', package_gifts.accept),
     path('api/v1/credit-purchases/<uuid:purchase_id>', package_views.purchase_detail),
     path('api/v1/orders/<uuid:order_id>/confirm-credit', views.confirm_free),
     path("api/v1/manage/ai", ai_management.configuration),

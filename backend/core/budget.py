@@ -37,6 +37,8 @@ def reserve_cost(operation_key, kind, amount_rial):
         kind_limit = None
         if kind == 'admin_sms' and not settings.ADMIN_SMS_DAILY_BUDGET_UNLIMITED:
             kind_limit = settings.ADMIN_SMS_DAILY_BUDGET_RIAL
+        elif kind == 'package_gift':
+            kind_limit = settings.PACKAGE_GIFT_SMS_DAILY_BUDGET_RIAL
         elif kind == 'support' and limits.provider_budget_unlimited:
             kind_limit = settings.SUPPORT_REPLY_SMS_DAILY_BUDGET_RIAL
         if kind_limit is not None:

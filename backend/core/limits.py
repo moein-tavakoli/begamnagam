@@ -32,6 +32,7 @@ def defaults():
         provider_budget_unlimited=settings.PROVIDER_DAILY_BUDGET_UNLIMITED,
         provider_daily_budget_rial=settings.PROVIDER_DAILY_BUDGET_RIAL,
         otp_max_cost_rial=settings.OTP_MAX_COST_RIAL, sms_max_cost_rial=settings.SMS_MAX_COST_RIAL,
+        prepared_gifts_only=settings.PREPARED_GIFTS_DEFAULT,
         rewrite_daily_unlimited=settings.GAPGPT_DAILY_REQUEST_UNLIMITED,
         rewrite_daily_limit=settings.GAPGPT_DAILY_REQUEST_LIMIT, rewrite_user_limit=settings.GAPGPT_USER_DAILY_LIMIT)
 
@@ -78,9 +79,9 @@ def next_sending_time(now):
 
 
 def recipient_next_allowed(state, now, *, sender=None, exclude_order=None, exclude_invitation_send=None,
-                           exclude_admin_sms=None):
+                           exclude_admin_sms=None, exclude_package_gift=None):
     from .demo_limits import quota_start, unlimited_demo_sends
-    from .models import AdminSMSDelivery, InvitationSend, Order
+    from .models import AdminSMSDelivery, InvitationSend, Order, PackageGift
     if unlimited_demo_sends(sender):
         return None
     value = policy()
@@ -88,6 +89,8 @@ def recipient_next_allowed(state, now, *, sender=None, exclude_order=None, exclu
     statuses = ['accepted', 'delivered', 'unknown'] + (['delivered_demo'] if settings.DEMO_MODE else [])
     admin = AdminSMSDelivery.objects.filter(recipient_hash=state.phone_hash, status__in=[*statuses, 'submitting'],
         campaign__mode='demo' if settings.DEMO_MODE else 'live').exclude(pk=exclude_admin_sms)
+    gifts = PackageGift.objects.filter(recipient_hash=state.phone_hash, notice_status__in=[*statuses, 'submitting', 'unresolved'],
+        purchase__environment='demo' if settings.DEMO_MODE else 'live').exclude(pk=exclude_package_gift)
     if value.recipient_cooldown_hours:
         start = quota_start(now, hours=value.recipient_cooldown_hours, recipient_hash=state.phone_hash)
         if state.last_sent_at and state.last_sent_at > start:
@@ -96,6 +99,9 @@ def recipient_next_allowed(state, now, *, sender=None, exclude_order=None, exclu
             '-submission_claimed_at').values_list('submission_claimed_at', flat=True).first()
         if latest_admin:
             deadlines.append(latest_admin + timedelta(hours=value.recipient_cooldown_hours))
+        latest_gift = gifts.filter(notice_claimed_at__gt=start).order_by('-notice_claimed_at').values_list('notice_claimed_at', flat=True).first()
+        if latest_gift:
+            deadlines.append(latest_gift + timedelta(hours=value.recipient_cooldown_hours))
     if value.recipient_limit and value.recipient_window_hours:
         window = timedelta(hours=value.recipient_window_hours)
         orders = Order.objects.filter(recipient_hash=state.phone_hash, status__in=statuses).exclude(pk=exclude_order)
@@ -106,6 +112,7 @@ def recipient_next_allowed(state, now, *, sender=None, exclude_order=None, exclu
         times += list(invites.annotate(received_at=Coalesce("accepted_at", "submitted_at", "created_at")).filter(
             received_at__gt=now-window).values_list("received_at", flat=True))
         times += list(admin.filter(submission_claimed_at__gt=now-window).values_list('submission_claimed_at', flat=True))
+        times += list(gifts.filter(notice_claimed_at__gt=now-window).values_list('notice_claimed_at', flat=True))
         if len(times) >= value.recipient_limit:
             deadlines.append(sorted(times)[-value.recipient_limit] + window)
     return max(deadlines) if deadlines else None

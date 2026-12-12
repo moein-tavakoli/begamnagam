@@ -8,7 +8,7 @@ from .services import APIError
 
 LIMIT_SECTIONS = (
     ("روش‌های پرداخت", ("wallet_enabled", "gateway_enabled")),
-    ("هدیهٔ پیام", ("prepared_gifts_only", "prepared_gift_limit")),
+    ("هدیهٔ پیام", ("prepared_gifts_only", "prepared_gift_limit", "package_gifts_enabled")),
     ("ارسال و دریافت", ("sender_limit", "sender_window_hours", "recipient_limit", "recipient_window_hours", "recipient_cooldown_hours", "pair_cooldown_hours")),
     ("ساعت مجاز ارسال", ("sending_window_enabled", "sending_start_hour", "sending_end_hour")),
     ("دعوت دوستان", ("invitation_max_sends", "invitation_limit", "invitation_window_hours", "invitation_cooldown_hours", "invitation_validity_days")),

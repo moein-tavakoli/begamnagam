@@ -11,6 +11,8 @@ from .privacy import decrypt, digest, mask, normalize_phone
 from .services import APIError, api, limited
 from .views import body
 
+GIFT_DESTINATION_LABEL = 'فرستندهٔ هدیه'
+
 
 def unavailable():
     return APIError('share_link_unavailable', 'این لینک شخصی در دسترس نیست. از صاحب لینک یک لینک تازه بگیر.', 404)
@@ -27,6 +29,10 @@ def can_publish(account):
 
 
 def target_phone(sender, token_id, *, lock=False):
+    return destination(sender, token_id, lock=lock)[0]
+
+
+def destination(sender, token_id, *, lock=False):
     links = PersonalShareLink.objects.select_related('account').filter(
         pk=token_id, account__user__is_active=True, account__suspended=False,
         account__deletion_requested_at__isnull=True,
@@ -36,6 +42,9 @@ def target_phone(sender, token_id, *, lock=False):
         links = links.select_for_update(of=('self',))
     link = links.first()
     if link is None:
+        from .package_gifts import reply_destination
+        if number := reply_destination(sender, token_id, lock=lock):
+            return number, 'gift'
         raise unavailable()
     if link.account.phone_hash == sender.account.phone_hash:
         raise APIError('self_recipient', 'این لینک برای دریافت پیام به شمارهٔ خودت است. آن را برای دیگران بفرست.', 409)
@@ -45,7 +54,7 @@ def target_phone(sender, token_id, *, lock=False):
         raise unavailable() from None
     if digest(phone) != link.account.phone_hash:
         raise unavailable()
-    return phone
+    return phone, 'share'
 
 
 @api(['GET', 'POST', 'DELETE'], authenticated=True)
@@ -79,4 +88,7 @@ def resolve(request):
     if set(data) != {'share_token'}:
         raise APIError('invalid_input', 'فقط کد لینک شخصی را بفرست.', 422)
     limited('personal-share-resolve', str(request.user.pk), 30, 600)
-    return {'recipient_masked': mask(target_phone(request.user, parse_token(data['share_token'])))}
+    number, kind = destination(request.user, parse_token(data['share_token']))
+    if kind == 'gift':
+        return {'recipient_masked': GIFT_DESTINATION_LABEL, 'kind': kind}
+    return {'recipient_masked': mask(number)}

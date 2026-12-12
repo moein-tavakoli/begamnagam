@@ -84,3 +84,11 @@
   .receiptDetails > div { flex-wrap: wrap; }
   .receiptDetails dd { flex: 1 1 8rem; }
 }
+
+.giftForm { display: grid; gap: 1rem; margin-block-end: 1.25rem; }
+.giftForm > label:not(.consent) { display: grid; gap: .4rem; }
+.giftForm :is(input:not([type="checkbox"]), select) {
+  width: 100%; min-height: 48px; padding: .6rem .75rem; border: 1px solid var(--control-line);
+  border-radius: 12px; color: var(--ink); background: var(--surface);
+}
+.giftForm .consent { margin: 0; }
